@@ -3,7 +3,7 @@
 import { UserProperties } from "@/types/user.type";
 import { Button, Card, Input, message } from "antd";
 import { useState } from "react";
-import { USER_CREDIT_KEY } from "..";
+import { RESET_TOKEN_KEY, USER_CREDIT_KEY } from "..";
 import myAxios from "@/libs/myAxios";
 import { ErrorHandler } from "@/helpers/handleError";
 import { isEmpty } from "@/helpers/validation";
@@ -12,11 +12,14 @@ import useGlobalLoadingBar from "@/hooks/useGlobalLoadingBar";
 const ChangePasswordIndex = () => {
   const [dataPass, setDataPass] = useState<UserProperties | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  const storedUserCredit = localStorage.getItem(USER_CREDIT_KEY);
-  const storedUser = JSON.parse(storedUserCredit as string);
   const { handleReplaceRoute } = useGlobalLoadingBar();
-  console.log("Stored User: ", storedUser);
   const handleSubmit = async (data: UserProperties) => {
+    const resetToken = localStorage.getItem(RESET_TOKEN_KEY);
+    if (!resetToken) {
+      message.error("Session expired. Please verify your OTP again.");
+      handleReplaceRoute("/auth/forgot-password");
+      return;
+    }
     if (isEmpty(data?.password) || isEmpty(data?.confirmPassword)) {
       message.error("All fields ar required!.");
       return;
@@ -42,14 +45,14 @@ const ChangePasswordIndex = () => {
       const payload = {
         password: data?.password,
         confirmPassword: data?.confirmPassword,
+        token: resetToken,
       };
 
-      await myAxios.patch(
-        `/auth/forgot-password/${storedUser?.id as string}`,
-        payload,
-      );
+      await myAxios.patch("/auth/forgot-password", payload);
 
       message.success("Update password success!.");
+      localStorage.removeItem(RESET_TOKEN_KEY);
+      localStorage.removeItem(USER_CREDIT_KEY);
 
       setTimeout(() => {
         setLoading(false);

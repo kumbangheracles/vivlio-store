@@ -1,11 +1,35 @@
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const { User, Role, UserImage } = require("../models");
 const Yup = require("yup");
 const { Op } = require("sequelize");
 const sendEmailVerification = require("../service/email.service");
 // const { v4: uuidv4 } = require("uuid");
 const { generateVerificationCode } = require("../utils/verificationCode");
-const { encrypt } = require("../config/encryption");
+const { hashPassword, verifyPassword } = require("../config/encryption");
+const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,}$/;
+const OTP_EXPIRATION_MS = 10 * 60 * 1000; // 10 menit
+const PASSWORD_RESET_EXPIRES_IN = "15m";
+
+const getResetTokenSecret = () =>
+  process.env.RESET_TOKEN_SECRET || process.env.ACCESS_TOKEN;
+
+// Fingerprint hash password saat ini: membuat token reset otomatis hangus
+// setelah password diganti (single-use tanpa perlu kolom tambahan di DB).
+const passwordFingerprint = (storedHash) =>
+  crypto.createHash("sha256").update(String(storedHash)).digest("hex");
+
+const createPasswordResetToken = (user) =>
+  jwt.sign(
+    {
+      sub: user.id,
+      purpose: "password_reset",
+      pwdFp: passwordFingerprint(user.password),
+    },
+    getResetTokenSecret(),
+    { expiresIn: PASSWORD_RESET_EXPIRES_IN },
+  );
+
 const registerValidateModels = Yup.object({
   fullName: Yup.string().required(),
   username: Yup.string().required(),
@@ -54,7 +78,7 @@ module.exports = {
           data: null,
         });
       }
-      const hashedPassword = await encrypt(password, 10);
+      const hashedPassword = await hashPassword(password);
       const verificationCode = generateVerificationCode();
       const verificationCodeCreatedAt = new Date();
       const result = await User.create({
@@ -111,12 +135,12 @@ module.exports = {
         if (user.isVerified)
           return res.status(400).json({ message: "User already verified" });
 
-        const now = new Date();
-        const diffInMs =
-          now.getTime() - user.verificationCodeCreatedAt.getTime();
-        const diffInMinutes = diffInMs / (1000 * 60);
+        const createdAtMs = user.verificationCodeCreatedAt
+          ? new Date(user.verificationCodeCreatedAt).getTime()
+          : 0;
+        const diffInMinutes = (Date.now() - createdAtMs) / (1000 * 60);
 
-        if (user.verificationCodeCreatedAt && diffInMinutes < 2) {
+        if (createdAtMs && diffInMinutes < 2) {
           const remainingSeconds = Math.ceil((2 - diffInMinutes) * 60);
           return res.status(429).json({
             message: `Please wait ${remainingSeconds} seconds before resending the code.`,
@@ -135,12 +159,12 @@ module.exports = {
 
         res.status(200).json({ message: "Verification code resent!" });
       } else if (type === "forgotPassword") {
-        const now = new Date();
-        const diffInMs =
-          now.getTime() - user.verificationCodeCreatedAt.getTime();
-        const diffInMinutes = diffInMs / (1000 * 60);
+        const createdAtMs = user.verificationCodeCreatedAt
+          ? new Date(user.verificationCodeCreatedAt).getTime()
+          : 0;
+        const diffInMinutes = (Date.now() - createdAtMs) / (1000 * 60);
 
-        if (user.verificationCodeCreatedAt && diffInMinutes < 2) {
+        if (createdAtMs && diffInMinutes < 2) {
           const remainingSeconds = Math.ceil((2 - diffInMinutes) * 60);
           return res.status(429).json({
             message: `Please wait ${remainingSeconds} seconds before resending the code.`,
@@ -159,6 +183,8 @@ module.exports = {
         res
           .status(200)
           .json({ message: "Verification code for forget password resent!" });
+      } else {
+        return res.status(400).json({ message: "Invalid verification type" });
       }
     } catch (error) {
       res.status(500).json({ message: error.message });
@@ -192,30 +218,47 @@ module.exports = {
         return res.status(404).json({ message: "User not found", data: user });
       }
 
-      const EXPIRATION_TIME = 60 * 60 * 1000; //1 menit
+      const createdAtMs = user.verificationCodeCreatedAt
+        ? new Date(user.verificationCodeCreatedAt).getTime()
+        : 0;
 
-      const createdAt = new Date(user.verificationCodeCreatedAt).getTime();
-      const now = Date.now();
+      if (!user.verificationCode || !createdAtMs) {
+        return res.status(400).json({ message: "Verification code not found" });
+      }
 
-      if (now - createdAt > EXPIRATION_TIME) {
+      if (Date.now() - createdAtMs > OTP_EXPIRATION_MS) {
         return res.status(400).json({ message: "Verification code expired" });
       }
 
-      console.log("Stored:", user.verificationCode, "Input:", verificationCode);
+      if (!verificationCode) {
+        return res.status(400).json({ message: "Verification code is required" });
+      }
 
       if (user.verificationCode !== verificationCode.toString()) {
         return res.status(400).json({ message: "Invalid verification code" });
       }
 
-      user.isVerified = true;
+      if (type === "verifiedUser") {
+        user.isVerified = true;
+      }
+
       user.verificationCode = null; // hapus code biar tidak bisa dipakai ulang
+      user.verificationCodeCreatedAt = null;
       await user.save();
 
       if (type === "verifiedUser") {
-        res.status(200).json({ message: "Email successfully verified!" });
-      } else if (type === "forgotPassword") {
-        res.status(200).json({
+        return res
+          .status(200)
+          .json({ message: "Email successfully verified!" });
+      }
+
+      if (type === "forgotPassword") {
+        // Token singkat yang membuktikan OTP sudah diverifikasi.
+        // Wajib dikirim ulang saat mengubah password.
+        const resetToken = createPasswordResetToken(user);
+        return res.status(200).json({
           message: "Email for forget password successfully verified!",
+          resetToken,
           result: {
             id: user?.id,
             fullName: user?.fullName,
@@ -223,6 +266,8 @@ module.exports = {
           },
         });
       }
+
+      return res.status(400).json({ message: "Invalid verification type" });
     } catch (error) {
       res.status(500).json({ message: "Internal server error" });
     }
@@ -293,7 +338,7 @@ module.exports = {
 
       if (!user) return res.status(403).json({ message: INVALID, data: null });
 
-      const validPassword = await encrypt(password, user.password);
+      const validPassword = await verifyPassword(password, user.password);
       if (!validPassword)
         return res.status(403).json({ message: INVALID, data: null });
 
@@ -496,23 +541,53 @@ module.exports = {
   },
 
   async forgotPassword(req, res) {
-    const { id } = req.params;
-    const { password, confirmPassword } = req.body;
+    const { password, confirmPassword, token } = req.body;
     try {
-      const user = await User.findOne({ where: { id } });
+      if (!token) {
+        return res.status(401).json({
+          message: "Reset token is required. Please verify your OTP first.",
+        });
+      }
 
+      let decoded;
+      try {
+        decoded = jwt.verify(token, getResetTokenSecret());
+      } catch {
+        return res.status(401).json({
+          message: "Invalid or expired reset token.",
+        });
+      }
+
+      if (decoded?.purpose !== "password_reset" || !decoded?.sub) {
+        return res.status(401).json({ message: "Invalid reset token." });
+      }
+
+      const user = await User.findOne({ where: { id: decoded.sub } });
       if (!user)
         return res.status(404).json({
           message: "Not Found",
         });
+
+      // Token hangus otomatis jika password sudah pernah diganti.
+      if (decoded.pwdFp !== passwordFingerprint(user.password)) {
+        return res.status(401).json({
+          message: "Reset token already used or no longer valid.",
+        });
+      }
 
       if (password !== confirmPassword)
         return res.status(400).json({
           message: "Password not match!.",
         });
 
-      const hashedPassword = await encrypt(password, 10);
-      await User.update({ password: hashedPassword }, { where: { id } });
+      if (!PASSWORD_REGEX.test(password || ""))
+        return res.status(400).json({
+          message:
+            "Password must be at least 8 characters and include uppercase, lowercase, number, and symbol.",
+        });
+
+      const hashedPassword = await hashPassword(password);
+      await User.update({ password: hashedPassword }, { where: { id: user.id } });
 
       res.status(200).json({
         message: "Success Update Password!.",

@@ -371,6 +371,8 @@ function Navbar({
                   <input
                     value={keyword}
                     placeholder="Search Books, Blogs, etc"
+                    autoComplete="off"
+                    suppressHydrationWarning
                     onFocus={() => {
                       (setIsOverlay(true), setIsDisplayRecom(true));
                     }}
@@ -619,6 +621,8 @@ function Navbar({
               <AppInput
                 prefix={<SearchOutlined />}
                 placeholder="Search Books, Blogs, etc"
+                autoComplete="off"
+                suppressHydrationWarning
                 style={{
                   width: "100%",
                   height: "35px",

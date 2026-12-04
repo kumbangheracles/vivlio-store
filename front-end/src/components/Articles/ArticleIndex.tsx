@@ -16,7 +16,7 @@ const ArticleIndex = ({ dataArticles }: PropTypes) => {
 
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { handleReplaceRoute } = useGlobalLoadingBar();
+  // const { handleReplaceRoute } = useGlobalLoadingBar();
 
   const [isPending, startTransition] = useTransition();
   const [hasMore, setHasMore] = useState<boolean>(false);
@@ -72,7 +72,7 @@ const ArticleIndex = ({ dataArticles }: PropTypes) => {
     let url = `?${params.toString()}`;
 
     startTransition(() => {
-      handleReplaceRoute(url);
+      router.push(url);
       router.refresh();
     });
   };
@@ -114,7 +114,7 @@ const ArticleIndex = ({ dataArticles }: PropTypes) => {
             </div>
             <div className="flex flex-wrap justify-center gap-2  py-5 mx-3 bg-gray-100 rounded-md">
               {dataArticles?.map((item) => (
-                <BlogCard article={item} key={item?.id} />
+                <BlogCard dataAricle={item} key={item?.id} />
               ))}
             </div>
 

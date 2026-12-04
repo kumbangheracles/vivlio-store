@@ -25,8 +25,6 @@ export function useAuth({
     }
   }, [session?.error, redirectTo]);
 
-  console.log("data session: ", session);
-
   return {
     session,
     loading: status === "loading",

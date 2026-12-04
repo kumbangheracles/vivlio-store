@@ -227,18 +227,23 @@ const CartIndex = ({ books }: PropTypes) => {
           </div>
         </div>
       ) : (
-        <main className="vivlio-cart-page">
-          <div className="vivlio-cart-page__head">
-            <p>Belanjaan Anda</p>
-            <h1>Keranjang</h1>
+        <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-20 sm:px-6 sm:pb-12 sm:pt-10">
+          {/* Heading (di mobile sudah ada navbar, jadi disembunyikan) */}
+          <div className="mb-6 hidden sm:block">
+            <p className="text-sm text-gray-500">Belanjaan Anda</p>
+            <h1 className="mt-1 text-2xl font-bold text-gray-900">Keranjang</h1>
           </div>
 
-          <div className="vivlio-cart-layout">
-            <div className="vivlio-cart-list">
-              <div className="vivlio-cart-toolbar">
-                <div className="vivlio-cart-toolbar__select">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            {/* List */}
+            <div className="flex flex-col gap-3">
+              {/* Toolbar (di mobile "Select All" sudah ada di footer) */}
+              <div className="hidden items-center justify-between rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm sm:flex">
+                <div className="flex items-center gap-3">
                   <Checkbox checked={checkedAll} onChange={handleCheckAll} />
-                  <span>Pilih semua ({isCheckedBooks?.length ?? 0})</span>
+                  <span className="text-sm font-medium text-gray-700">
+                    Pilih semua ({isCheckedBooks?.length ?? 0})
+                  </span>
                 </div>
                 {checkedAll && (
                   <Button
@@ -267,11 +272,14 @@ const CartIndex = ({ books }: PropTypes) => {
               ))}
             </div>
 
-            <aside className="vivlio-cart-summary">
-              <h2>Ringkasan belanja</h2>
-              <div className="vivlio-cart-summary__row">
+            {/* Summary */}
+            <aside className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm lg:sticky lg:top-24">
+              <h2 className="text-base font-semibold text-gray-900">
+                Ringkasan belanja
+              </h2>
+              <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
                 <span>Jumlah item ({totalQuantity})</span>
-                <strong>
+                <strong className="font-semibold text-gray-900">
                   Rp
                   {(isCheckedBooks ?? [])
                     .reduce(
@@ -284,10 +292,12 @@ const CartIndex = ({ books }: PropTypes) => {
                     .toLocaleString("id-ID")}
                 </strong>
               </div>
-              <Divider />
-              <div className="vivlio-cart-summary__total">
-                <span>Subtotal</span>
-                <strong>
+              <Divider className="!my-4" />
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-gray-700">
+                  Subtotal
+                </span>
+                <strong className="text-lg font-bold text-gray-900">
                   Rp
                   {(isCheckedBooks ?? [])
                     .reduce(
@@ -302,10 +312,12 @@ const CartIndex = ({ books }: PropTypes) => {
               </div>
               <Button
                 type="primary"
+                size="large"
+                block
                 onClick={handleBulkCheckout}
                 loading={isLoading}
                 disabled={isCheckedBooks.length === 0}
-                className="vivlio-cart-summary__button"
+                className="!mt-5 !font-semibold"
               >
                 Checkout
               </Button>

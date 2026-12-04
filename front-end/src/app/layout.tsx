@@ -8,8 +8,10 @@ import AuthProvider from "@/context/AuthProvider";
 import fetchCategory from "./actions/fetchCategory";
 import fetchCartedBooks from "./actions/fetchCartedBooks";
 import fetchGenres from "./actions/fetchGenre";
-import GlobalLoadingBar from "@/components/GlobalLoadingBar";
+import GlobalLoadingBar from "@/components/GlobalLoaderBook";
 import fetchBooksHome from "./actions/fetchBooksHome";
+import GlobalLoaderBook from "@/components/GlobalLoaderBook";
+import LoadingGate from "@/components/LoadingGate";
 
 interface RootLayoutProps {
   children: ReactNode;
@@ -33,7 +35,6 @@ export default async function RootLayout({ children }: RootLayoutProps) {
     <html lang="en">
       <body>
         <AuthProvider>
-          <GlobalLoadingBar />
           <AppLayout
             // dataUser={dataUser}
             dataCategories={dataCategories}
@@ -42,7 +43,8 @@ export default async function RootLayout({ children }: RootLayoutProps) {
             dataGenres={dataGenres}
             dataBooks={dataBooks?.results}
           >
-            {children}
+            <GlobalLoaderBook />
+            <LoadingGate>{children}</LoadingGate>
           </AppLayout>
         </AuthProvider>
       </body>

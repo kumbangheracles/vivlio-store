@@ -127,6 +127,9 @@ const ForgotPasswordIndex = () => {
         type: "forgotPassword",
       });
       localStorage.setItem(USER_CREDIT_KEY, JSON.stringify(res.data.result));
+      if (res.data.resetToken) {
+        localStorage.setItem("reset_token", res.data.resetToken);
+      }
 
       message.success("Verification success!");
       localStorage.removeItem(EMAIL_STORAGE_KEY);

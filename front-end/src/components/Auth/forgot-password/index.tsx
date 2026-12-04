@@ -13,6 +13,7 @@ const EMAIL_STORAGE_KEY = "email";
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const COOLDOWN_MS = 60 * 1000 * 2;
 export const USER_CREDIT_KEY = "user";
+export const RESET_TOKEN_KEY = "reset_token";
 
 const getStoredEmail = (): string | null => {
   if (typeof window === "undefined") return null;
@@ -131,7 +132,13 @@ const ForgotPasswordIndex = () => {
         verificationCode,
         type: "forgotPassword",
       });
-      localStorage.setItem(USER_CREDIT_KEY, JSON.stringify(res.data.result));
+
+      if (!res.data.resetToken) {
+        message.error("Reset session invalid. Please try again.");
+        return;
+      }
+
+      localStorage.setItem(RESET_TOKEN_KEY, res.data.resetToken);
 
       message.success("Verification success!");
       localStorage.removeItem(EMAIL_STORAGE_KEY);

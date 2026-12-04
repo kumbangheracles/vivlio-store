@@ -6,7 +6,7 @@ import Account from "./Account";
 import { UserProperties } from "@/types/user.type";
 import Wishlist from "./Wishlist";
 import { BookWithWishlist } from "@/types/wishlist.type";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import BookReviews from "./BookReviews";
 import { BookReviewsProps } from "@/types/bookreview.type";
 import useGlobalLoadingBar from "@/hooks/useGlobalLoadingBar";
@@ -39,7 +39,7 @@ const AccountIndex: React.FC<AccountProps> = ({
   const initialTab = (searchParams.get("key") as TabKey) || "account";
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab);
   const { handleReplaceRoute } = useGlobalLoadingBar();
-
+  const router = useRouter();
   const handleTabChange = (key: string) => {
     setActiveTab(key as TabKey);
   };
@@ -100,7 +100,7 @@ const AccountIndex: React.FC<AccountProps> = ({
     const url = `?key=${activeTab}`;
 
     startTransition(() => {
-      handleReplaceRoute(url, { scroll: false });
+      router.push(url, { scroll: false });
     });
   }, [activeTab]);
 
