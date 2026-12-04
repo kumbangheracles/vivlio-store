@@ -4,6 +4,7 @@ import fetchArticles from "./actions/fetchArticles";
 import fetchBooksHome from "./actions/fetchBooksHome";
 import fetchCategory from "./actions/fetchCategory";
 import fetchUser from "./actions/fetchUser";
+import { CategoryProps } from "@/types/category.types";
 
 export default async function Home() {
   const [books, dataUser, popularBooks, newestBooks, categories, articles] =
@@ -19,7 +20,7 @@ export default async function Home() {
   // basedOnPreferenceBooks bergantung pada dataUser, jadi tetap setelahnya
   const categoryIds = dataUser?.category_preference?.length
     ? dataUser.category_preference
-        .map((item: any) => item.categoryId)
+        .map((item: CategoryProps) => item.categoryId)
         .filter(Boolean)
         .join(",")
     : "";

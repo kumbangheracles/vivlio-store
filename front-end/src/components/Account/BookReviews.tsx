@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/libs/cn";
 import ModalReview from "../ModalReview";
 import useBookReviews from "@/hooks/useBookReviews";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import FadeUpWrapper from "../Home/FadeUpWrapper";
 interface PropTypes {
   bookReviews: BookReviewsProps[];
@@ -26,7 +26,7 @@ interface PropTypes {
 const BookReviews = ({ bookReviews }: PropTypes) => {
   const [dataReview, setDataReview] =
     useState<BookReviewsProps>(initialBookReview);
-  const router = useRouter();
+  // const router = useRouter();
   const searchParams = useSearchParams();
   const [reviews, setReviews] = useState<BookReviewsProps[]>(bookReviews);
   const [page, setPage] = useState<number>(1);

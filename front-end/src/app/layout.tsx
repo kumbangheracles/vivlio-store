@@ -2,13 +2,11 @@
 
 import { ReactNode } from "react";
 import "./globals.css";
-import fetchUser from "./actions/fetchUser";
 import AppLayout from "@/components/Layout";
 import AuthProvider from "@/context/AuthProvider";
 import fetchCategory from "./actions/fetchCategory";
 import fetchCartedBooks from "./actions/fetchCartedBooks";
 import fetchGenres from "./actions/fetchGenre";
-import GlobalLoadingBar from "@/components/GlobalLoaderBook";
 import fetchBooksHome from "./actions/fetchBooksHome";
 import GlobalLoaderBook from "@/components/GlobalLoaderBook";
 import LoadingGate from "@/components/LoadingGate";

@@ -52,6 +52,7 @@ const Account = ({ dataUser, dataCategory }: PropsType) => {
       await form.validateFields();
     } catch (error) {
       message.error("Validation failed");
+      console.error("Error submit user: ", error);
       return;
     }
 

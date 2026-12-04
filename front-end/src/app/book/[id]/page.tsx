@@ -12,6 +12,7 @@ interface BookDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "ViviBook - Book Detail",
   description: "Book Detail",
