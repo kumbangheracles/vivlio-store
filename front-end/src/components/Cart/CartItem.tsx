@@ -107,212 +107,114 @@ const CartItem = ({
   }, []);
 
   return (
-    <div
-      key={book?.id}
-      className="flex items-center gap-3 sm:justify-between p-3 mx-1 mt-2 sm:mt-0 sm:mx-0 sm:m-3 border border-gray-300 rounded-xl sm:shadow-md  bg-white"
-    >
-      <div className="sm:flex hidden items-center gap-3 w-full">
-        <Checkbox
-          checked={isChecked?.some((item) => item.id === book.id)}
-          // children={isLoading && <Spin />}
-          onChange={(e) => {
-            const checked = e.target.checked;
-            setIsLoading(true);
-            // setLoadingCheck?.(true);
-            setTimeout(() => {
-              // router.refresh();
+    <div className="vivlio-cart-item">
+      <Checkbox
+        checked={isChecked?.some((item) => item.id === book.id)}
+        onChange={(e) => {
+          const checked = e.target.checked;
+          setIsLoading(true);
 
-              if (checked) {
-                setIsChecked?.((prev) => [
-                  ...prev,
-                  {
-                    id: book?.id as string,
-                    bookTitle: book?.title,
-                    idCart: book?.usercart?.id as string,
-                  },
-                ]);
-                setIsLoading(false);
-                // setLoadingCheck?.(true);
-              } else {
-                setIsChecked?.((prev) =>
-                  prev.filter((item) => item.id !== book?.id),
-                );
-
-                setIsLoading(false);
-                // setLoadingCheck?.(false);
-              }
-            }, 600);
-          }}
-        />
-
-        <div className="flex items-center sm:justify-between w-full gap-4 ">
-          {/* <p className="text-sm w-[100px] !font-medium">{book.author}</p> */}
-          <div
-            className="flex items-center justify-center w-[80px] h-[100px] rounded-sm sm:rounded-md overflow-hidden border-gray-300 border cursor-pointer"
-            onClick={() => goToDetail(book?.id as string)}
-          >
-            <Image
-              src={book?.images![0].imageUrl || DefaultImage}
-              width={100}
-              height={100}
-              className="object-cover w-full h-full"
-              alt={`cart-img-${book?.title}`}
-            />
-          </div>
-
-          <div className="sm:flex sm:justify-between w-full hidden gap-1">
-            <div className="flex flex-col gap-1">
-              <span className="bg-gray-300 max-w-max rounded-md p-1 text-[10px] sm:text-xs text-gray-700 font-bold">
-                {book?.book_type}
-              </span>
-              <h4 className="text-gray-700 text-[10px] sm:text-sm">
-                {book?.title}
-              </h4>
-              <span className="sm:text-sm text-[12px] font-bold">
-                {Number(book?.price).toLocaleString("id-ID", {
-                  style: "currency",
-                  currency: "IDR",
-                  minimumFractionDigits: 0,
-                })}
-              </span>
-            </div>
-            <div className="flex items-center gap-3 relative z-10">
-              <Button
-                disabled={isLoading}
-                color="default"
-                onClick={() => setIsOpen(true)}
-              >
-                {isLoading ? (
-                  <Spin size="small" />
-                ) : (
-                  <MdDelete className="text-red-400" />
-                )}
-              </Button>
-              <div className="flex items-center gap-3">
-                <Button
-                  disabled={isLoading || quantity === 1}
-                  onClick={() =>
-                    handleChangeQuantity("remove", book?.usercart?.id as string)
-                  }
-                >
-                  {isLoading ? <Spin size="small" /> : "-"}
-                </Button>
-                <span>{quantity}</span>
-                <Button
-                  disabled={isLoading}
-                  onClick={() =>
-                    handleChangeQuantity("add", book?.usercart?.id as string)
-                  }
-                >
-                  {isLoading ? <Spin size="small" /> : "+"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* =================== Mobile View =========================*/}
-      <div className="flex gap-3 sm:hidden">
-        <Checkbox
-          checked={isChecked?.some((item) => item.id === book.id)}
-          onChange={(e) => {
-            router.refresh();
-            const checked = e.target.checked;
+          setTimeout(() => {
             if (checked) {
               setIsChecked?.((prev) => [
                 ...prev,
                 {
-                  id: book?.id as string,
-                  bookTitle: book?.title,
-                  idCart: book?.usercart?.id as string,
+                  id: book.id as string,
+                  bookTitle: book.title,
+                  idCart: book.usercart?.id as string,
                 },
               ]);
             } else {
               setIsChecked?.((prev) =>
-                prev.filter((item) => item.id !== book?.id),
+                prev.filter((item) => item.id !== book.id),
               );
             }
-          }}
+            setIsLoading(false);
+          }, 300);
+        }}
+      />
+
+      <button
+        type="button"
+        className="vivlio-cart-item__cover"
+        onClick={() => goToDetail(book.id as string)}
+        aria-label={`Lihat ${book.title}`}
+      >
+        <Image
+          src={book.images?.[0]?.imageUrl || DefaultImage}
+          fill
+          sizes="96px"
+          className="vivlio-cart-item__image"
+          alt={`Cart image ${book.title}`}
         />
-        <div
-          className="flex items-center justify-center w-[80px] h-[100px] rounded-sm sm:rounded-md overflow-hidden border-gray-300 border cursor-pointer"
-          onClick={() => goToDetail(book?.id as string)}
+      </button>
+
+      <div className="vivlio-cart-item__info">
+        <span className="vivlio-cart-item__type">{book.book_type}</span>
+        <button
+          type="button"
+          className="vivlio-cart-item__title"
+          onClick={() => goToDetail(book.id as string)}
         >
-          <Image
-            src={book?.images![0].imageUrl || DefaultImage}
-            width={100}
-            height={100}
-            className="object-cover w-full h-full"
-            alt={`cart-img-${book?.title}`}
-          />
-        </div>
-        <div className="flex flex-col n gap-1">
-          <div className="flex flex-col gap-1">
-            <span className="bg-gray-300 max-w-max rounded-md p-1 text-[10px] sm:text-xs text-gray-700 font-bold">
-              {book?.book_type}
-            </span>
-            <h4 className="text-gray-700 text-[10px] sm:text-sm">
-              {book?.title}
-            </h4>
-            <span className="sm:text-sm text-[12px] font-bold">
-              {Number(book?.price).toLocaleString("id-ID", {
-                style: "currency",
-                currency: "IDR",
-                minimumFractionDigits: 0,
-              })}
-            </span>
-          </div>
-          <div className="flex justify-start items-center gap-3">
-            <Button
-              disabled={isLoading}
-              color="default"
-              onClick={() => setIsOpen(true)}
-            >
-              {isLoading ? (
-                <Spin size="small" />
-              ) : (
-                <MdDelete className="text-red-400" />
-              )}
-            </Button>
-            <div className="flex items-center gap-3">
-              <Button
-                disabled={isLoading || quantity === 1}
-                onClick={() =>
-                  handleChangeQuantity?.("remove", book?.usercart?.id as string)
-                }
-              >
-                {isLoading ? <Spin size="small" /> : "-"}
-              </Button>
-              <span>{quantity}</span>
-              <Button
-                disabled={isLoading}
-                onClick={() =>
-                  handleChangeQuantity?.("add", book?.usercart?.id as string)
-                }
-              >
-                {isLoading ? <Spin size="small" /> : "+"}
-              </Button>
-            </div>
-          </div>
+          {book.title}
+        </button>
+        <strong className="vivlio-cart-item__price">
+          {Number(book.price).toLocaleString("id-ID", {
+            style: "currency",
+            currency: "IDR",
+            minimumFractionDigits: 0,
+          })}
+        </strong>
+      </div>
+
+      <div className="vivlio-cart-item__actions">
+        <button
+          type="button"
+          className="vivlio-cart-item__delete"
+          onClick={() => setIsOpen(true)}
+          aria-label={`Hapus ${book.title} dari keranjang`}
+          disabled={isLoading}
+        >
+          {isLoading ? <Spin size="small" /> : <MdDelete />}
+        </button>
+
+        <div className="vivlio-cart-item__quantity" aria-label="Jumlah buku">
+          <button
+            type="button"
+            onClick={() =>
+              handleChangeQuantity("remove", book.usercart?.id as string)
+            }
+            disabled={isLoading || quantity <= 1}
+            aria-label="Kurangi jumlah"
+          >
+            −
+          </button>
+          <span>{quantity}</span>
+          <button
+            type="button"
+            onClick={() =>
+              handleChangeQuantity("add", book.usercart?.id as string)
+            }
+            disabled={isLoading}
+            aria-label="Tambah jumlah"
+          >
+            +
+          </button>
         </div>
       </div>
+
       <Modal
         open={isOpen}
         onCancel={() => setIsOpen(false)}
         onOk={() => handleCart()}
-        title={<h1 className="flex justify-center p-2">Remove from cart</h1>}
-        closable
-        centered={true}
-        closeIcon={false}
-        // loading={loading}
+        title="Hapus dari keranjang"
+        centered
         confirmLoading={loading}
-        children={
-          <span className="flex justify-center">
-            Are you sure want to delete {book?.title} from cart?
-          </span>
-        }
-      />
+      >
+        <span>
+          Apakah Anda yakin ingin menghapus {book.title} dari keranjang?
+        </span>
+      </Modal>
     </div>
   );
 };

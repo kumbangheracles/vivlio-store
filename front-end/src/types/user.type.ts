@@ -7,6 +7,7 @@ type CategoryProps = {
 };
 export type UserProperties = {
   id?: string;
+  name?: string;
   fullName?: string;
   username?: string;
   password?: string;

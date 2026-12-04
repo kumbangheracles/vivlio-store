@@ -1,4 +1,4 @@
-import myAxios from "@/libs/myAxios";
+import { serverFetch } from "@/libs/serverFetch";
 import { getServerSession } from "next-auth";
 import {
   ArticleParams,
@@ -14,33 +14,25 @@ async function fetchArticles({
 }: ArticleParams = {}): Promise<ArticleProperties[]> {
   try {
     const session = await getServerSession(authOptions);
-
     const accessToken = session?.accessToken;
 
-    const url = "/articles";
+    const params = new URLSearchParams({ status });
+    if (sortDate) params.append("sortDate", sortDate.toString());
+    if (limit) params.append("limit", limit.toString());
 
-    const params = new URLSearchParams({
-      status: status,
-    });
-
-    if (sortDate) {
-      params.append("sortDate", sortDate.toString());
-    }
-    if (limit) {
-      params.append("limit", limit.toString());
-    }
-
-    const response = await myAxios.get(`${url}?${params}`, {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-    });
-
-    const filteredArticles = response.data?.results?.filter(
-      (item: ArticleProperties) => item.status === "PUBLISHED",
+    const response = await serverFetch<{ results?: ArticleProperties[] }>(
+      `/articles?${params}`,
+      {
+        revalidate: 60,
+        token: accessToken,
+      },
     );
 
-    return filteredArticles;
+    return (response.results ?? []).filter(
+      (item) => item.status === "PUBLISHED",
+    );
   } catch (err) {
-    console.log("Error fetch articles:", err || err);
+    console.log("Error fetch articles:", err);
     return [];
   }
 }

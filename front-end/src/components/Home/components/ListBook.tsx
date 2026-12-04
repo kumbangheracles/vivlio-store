@@ -11,11 +11,11 @@ import CardBook from "./CardBook";
 import useDeviceType from "@/hooks/useDeviceType";
 import FadeUpWrapper from "../FadeUpWrapper";
 import useBooks, { FilterBooksSort } from "@/hooks/useBooks";
-import { useMounted } from "@/hooks/useMounted";
 import ModalCategoryProps from "./ModalCategoryPref";
 import { useAuth } from "@/hooks/useAuth";
 import { CategoryProps } from "@/types/category.types";
 import { UserProperties } from "@/types/user.type";
+import { useRouter } from "next/navigation";
 interface BookTypes {
   titleSection?: string;
   dataBooks?: BookProps[];
@@ -54,6 +54,7 @@ const ListBook: React.FC<BookTypes> = ({
 }) => {
   const isMobile = useDeviceType();
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const router = useRouter();
   const auth = useAuth();
   const {
     handleLoadMore,
@@ -66,9 +67,6 @@ const ListBook: React.FC<BookTypes> = ({
     updateFilterStock,
   } = useBooks({ dataBooks });
 
-  const mounted = useMounted();
-
-  if (!mounted) return <GlobalLoading />;
   return (
     <>
       {isMobile ? (
@@ -184,6 +182,7 @@ const ListBook: React.FC<BookTypes> = ({
                                 onClick={() => {
                                   if (!auth?.accessToken) {
                                     message.info("You must login first!.");
+                                    router.push("/auth/login");
                                     return;
                                   } else {
                                     setIsOpen(true);
@@ -244,6 +243,7 @@ const ListBook: React.FC<BookTypes> = ({
                         onClick={() => {
                           if (!auth?.accessToken) {
                             message.info("You must login first!.");
+                            router.push("/auth/login");
                             return;
                           } else {
                             setIsOpen(true);
@@ -380,6 +380,7 @@ const ListBook: React.FC<BookTypes> = ({
                               onClick={() => {
                                 if (!auth?.accessToken) {
                                   message.info("You must login first!.");
+                                  router.push("/auth/login");
                                   return;
                                 } else {
                                   setIsOpen(true);
@@ -426,6 +427,7 @@ const ListBook: React.FC<BookTypes> = ({
                         onClick={() => {
                           if (!auth?.accessToken) {
                             message.info("You must login first!.");
+                            router.push("/auth/login");
                             return;
                           } else {
                             setIsOpen(true);

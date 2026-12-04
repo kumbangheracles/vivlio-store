@@ -2,11 +2,12 @@
 import { cn } from "@/libs/cn";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import Image from "next/image";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 const Banner = () => {
   const [indexBanner, setIndexBanner] = useState<number>(0);
   const [isHoverBanner, setIsHoverBanner] = useState<boolean>(false);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const dataBanners1 = [
     {
       id: 1,
@@ -33,15 +34,25 @@ const Banner = () => {
       backgroundColor: "bg-green-500",
     },
   ];
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setIndexBanner((prevIndex) =>
-        prevIndex === dataBanners1.length - 1 ? 0 : prevIndex + 1,
-      );
-    }, 6000);
 
-    return () => clearInterval(interval);
+  const nextBanner = useCallback(() => {
+    setIndexBanner((prevIndex) =>
+      prevIndex === dataBanners1.length - 1 ? 0 : prevIndex + 1,
+    );
   }, [dataBanners1.length]);
+
+  const prevBanner = useCallback(() => {
+    setIndexBanner((prevIndex) =>
+      prevIndex === 0 ? dataBanners1.length - 1 : prevIndex - 1,
+    );
+  }, [dataBanners1.length]);
+
+  useEffect(() => {
+    intervalRef.current = setInterval(nextBanner, 6000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [nextBanner]);
   return (
     <div className="w-full bg-gray-50 py-6">
       <div className="mx-auto max-w-7xl h-[380px] flex gap-4 px-4">

@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useMemo } from "react";
 import Banner from "./components/Banner";
 import ListBook from "./components/ListBook";
 import { styled } from "styled-components";
@@ -11,8 +11,6 @@ import MobileBanner from "./components/MobileBanner";
 import ListBlog from "../ListBlog";
 import { ArticleProperties } from "@/types/article.type";
 import useGlobalLoadingBar from "@/hooks/useGlobalLoadingBar";
-import { useMounted } from "@/hooks/useMounted";
-import GlobalLoading from "../GlobalLoading";
 import { UserProperties } from "@/types/user.type";
 import { useAuth } from "@/hooks/useAuth";
 interface PropTypes {
@@ -45,13 +43,18 @@ export default function HomePage(prop: PropTypes) {
   if (auth?.accessToken) {
     fallBackPref = preferenceBooks ?? [];
   }
-  const newestArticles = prop.dataArticles
-    ?.sort((a, b) => {
-      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return dateB - dateA;
-    })
-    .slice(0, 6);
+
+  console.log("preference book: ========,", preferenceBooks);
+  const newestArticles = useMemo(() => {
+    if (!prop.dataArticles?.length) return [];
+    return [...prop.dataArticles]
+      .sort((a, b) => {
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateB - dateA;
+      })
+      .slice(0, 6);
+  }, [prop.dataArticles]);
 
   const slugify = (text: string) => {
     return text
@@ -67,9 +70,6 @@ export default function HomePage(prop: PropTypes) {
     handlePushRoute(`/category/${slug}/${categoryId}`);
   };
 
-  const mounted = useMounted();
-
-  if (!mounted) return <GlobalLoading />;
   return (
     <>
       {isMobile ? (
@@ -134,7 +134,7 @@ export default function HomePage(prop: PropTypes) {
               />
             </div>
             <div className="px-3">
-              <ListBlog dataArticles={newestArticles as ArticleProperties[]} />
+              <ListBlog dataArticles={newestArticles} />
             </div>
           </div>
         </>
@@ -173,7 +173,7 @@ export default function HomePage(prop: PropTypes) {
             />
           </div>
 
-          <ListBlog dataArticles={prop.dataArticles as ArticleProperties[]} />
+          <ListBlog dataArticles={newestArticles} />
         </>
       )}
     </>

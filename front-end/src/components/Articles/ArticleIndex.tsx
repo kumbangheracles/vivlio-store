@@ -114,7 +114,7 @@ const ArticleIndex = ({ dataArticles }: PropTypes) => {
             </div>
             <div className="flex flex-wrap justify-center gap-2  py-5 mx-3 bg-gray-100 rounded-md">
               {dataArticles?.map((item) => (
-                <BlogCard dataAricle={item} key={item?.id} />
+                <BlogCard article={item} key={item?.id} />
               ))}
             </div>
 

@@ -2,13 +2,28 @@
 import { UserProperties } from "@/types/user.type";
 import { Form, Input } from "antd";
 import { useEffect } from "react";
-type FieldKey = "fullName" | "username" | "email" | "password" | null;
+import AppButton from "../AppButton";
+
+type FieldKey = "fullName" | "username" | "email" | "password";
+
+export type AccountFormValues = Partial<UserProperties> & {
+  oldPassword?: string;
+  newPassword?: string;
+  confirmPassword?: string;
+};
+
 type AccountFormProps = {
-  activeKey: Exclude<FieldKey, null>;
+  activeKey: FieldKey;
   loading: boolean;
-  onSubmit: (values: UserProperties) => void;
+  onSubmit: (values: AccountFormValues) => void;
   dataUser?: UserProperties;
 };
+
+const fieldMap = {
+  fullName: { label: "Full Name", name: "fullName" },
+  username: { label: "Username", name: "username" },
+  email: { label: "Email", name: "email" },
+} as const;
 
 const AccountForm = ({
   activeKey,
@@ -16,22 +31,20 @@ const AccountForm = ({
   dataUser,
   loading,
 }: AccountFormProps) => {
-  const [form] = Form.useForm();
-  const fieldMap = {
-    fullName: { label: "Full Name", name: "fullName" },
-    username: { label: "Username", name: "username" },
-    email: { label: "Email", name: "email" },
-    password: { label: "Password", name: "password" },
-  } as const;
+  const [form] = Form.useForm<AccountFormValues>();
 
+  // isi nilai awal HANYA saat field yang diedit berganti,
+  // jangan set seluruh dataUser (ada hash password, dan nimpa ketikan user)
   useEffect(() => {
-    form.setFieldsValue(dataUser);
-  }, [dataUser]);
+    form.resetFields();
+    if (activeKey !== "password") {
+      form.setFieldsValue({ [activeKey]: dataUser?.[activeKey] });
+    }
+  }, [activeKey, form]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Form form={form} layout="vertical" onFinish={onSubmit} autoComplete="off">
-      {/* PASSWORD MODE */}
-      {activeKey === "password" && (
+      {activeKey === "password" ? (
         <>
           <Form.Item
             label="Old Password"
@@ -59,9 +72,9 @@ const AccountForm = ({
             ]}
           >
             <Input.Password
-              disabled={loading}
               variant="filled"
               style={{ height: 50 }}
+              disabled={loading}
               placeholder="Input New Password"
             />
           </Form.Item>
@@ -74,9 +87,8 @@ const AccountForm = ({
               { required: true, message: "Confirm password is required" },
               ({ getFieldValue }) => ({
                 validator(_, value) {
-                  if (!value || getFieldValue("newPassword") === value) {
+                  if (!value || getFieldValue("newPassword") === value)
                     return Promise.resolve();
-                  }
                   return Promise.reject(
                     new Error("Password confirmation does not match"),
                   );
@@ -92,18 +104,19 @@ const AccountForm = ({
             />
           </Form.Item>
         </>
-      )}
-
-      {/* NON PASSWORD MODE */}
-      {activeKey !== "password" && (
+      ) : (
         <Form.Item
           label={fieldMap[activeKey].label}
           name={fieldMap[activeKey].name}
           rules={[
             {
               required: true,
+              whitespace: true,
               message: `${fieldMap[activeKey].label} is required`,
             },
+            ...(activeKey === "email"
+              ? [{ type: "email" as const, message: "Invalid email" }]
+              : []),
           ]}
         >
           <Input
@@ -114,6 +127,16 @@ const AccountForm = ({
           />
         </Form.Item>
       )}
+
+      {/* Save di DALAM form, jadi memicu validasi + onFinish */}
+      <AppButton
+        className="w-full"
+        style={{ height: 40 }}
+        label="Save"
+        customColor="primary"
+        loading={loading}
+        onClick={() => form.submit()}
+      />
     </Form>
   );
 };

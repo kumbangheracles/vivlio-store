@@ -1,5 +1,5 @@
 "use client";
-import React, { ReactNode, useEffect, useRef, useState } from "react";
+import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Dropdown from "antd/es/dropdown/dropdown";
 import { Badge, Empty, message, Spin } from "antd";
 import { styled } from "styled-components";
@@ -18,7 +18,6 @@ import DropdownProfile from "./DropdownProfile";
 import { UserProperties } from "@/types/user.type";
 import { MdHistory, MdOutlineNavigateNext } from "react-icons/md";
 import { cn } from "@/libs/cn";
-import useDeviceType from "@/hooks/useDeviceType";
 import { CategoryProps } from "@/types/category.types";
 import { BookProps, BookStatusType } from "@/types/books.type";
 import MainLogo from "../assets/main-logo.png";
@@ -36,8 +35,7 @@ import {
 } from "@/libs/searchHistoryLibs";
 import CardBookNavbar from "./CardBookNavbar";
 import highlightText from "@/helpers/HighlightText";
-import { useMounted } from "@/hooks/useMounted";
-import GlobalLoading from "./GlobalLoading";
+import useDeviceType from "@/hooks/useDeviceType";
 interface PropTypes {
   dataUser?: UserProperties;
   dataCategories?: CategoryProps[];
@@ -46,7 +44,7 @@ interface PropTypes {
   dataBooks?: BookProps[];
 }
 
-export default function Navbar({
+function Navbar({
   dataUser,
   dataCategories,
   dataCartedBooks,
@@ -68,9 +66,9 @@ export default function Navbar({
   const [isLoading, setIsloading] = useState<boolean>(false);
   const [dropCategory, setIsDropCategory] = useState<boolean>(false);
   const params = new URLSearchParams();
-  const mounted = useMounted();
   const [totalLengthCart, setTotalLengthCart] = useState<number>(0);
   const { handlePushRoute, handleReplaceRoute } = useGlobalLoadingBar();
+
   const handleLogout = async () => {
     try {
       setIsloading(true);
@@ -89,8 +87,6 @@ export default function Navbar({
       setIsloading(false);
     }
   };
-
-  // console.log("Auth: ", auth);
 
   const goToCart = () => {
     if (auth.loading) return;
@@ -125,51 +121,55 @@ export default function Navbar({
     setIsDropCategory(false);
   };
 
-  const items = auth.authenticated
-    ? [
-        {
-          label: <DropdownProfile dataUser={dataUser} />,
-          key: "header",
-          disabled: true,
-          className: "dropdown-header-nav",
-        },
-        {
-          key: "account",
-          label: (
-            <StyledLabel>
-              <span>Account</span>
-              <MdOutlineNavigateNext />
-            </StyledLabel>
-          ),
-          onClick: () => handlePushRoute("/account"),
-        },
-        {
-          key: "logout",
-          label: (
-            <StyledLabel>
-              <span>Logout</span>
-              <MdOutlineNavigateNext />
-            </StyledLabel>
-          ),
-          onClick: () => {
-            setIsOpen(true);
-          },
-        },
-      ]
-    : [
-        {
-          key: "login",
-          label: (
-            <StyledLabel>
-              <span>Login</span>
-              <MdOutlineNavigateNext />
-            </StyledLabel>
-          ),
-          onClick: () => {
-            handlePushRoute("/auth/login");
-          },
-        },
-      ];
+  const items = useMemo(
+    () =>
+      auth.authenticated
+        ? [
+            {
+              label: <DropdownProfile dataUser={dataUser} />,
+              key: "header",
+              disabled: true,
+              className: "dropdown-header-nav",
+            },
+            {
+              key: "account",
+              label: (
+                <StyledLabel>
+                  <span>Account</span>
+                  <MdOutlineNavigateNext />
+                </StyledLabel>
+              ),
+              onClick: () => handlePushRoute("/account"),
+            },
+            {
+              key: "logout",
+              label: (
+                <StyledLabel>
+                  <span>Logout</span>
+                  <MdOutlineNavigateNext />
+                </StyledLabel>
+              ),
+              onClick: () => {
+                setIsOpen(true);
+              },
+            },
+          ]
+        : [
+            {
+              key: "login",
+              label: (
+                <StyledLabel>
+                  <span>Login</span>
+                  <MdOutlineNavigateNext />
+                </StyledLabel>
+              ),
+              onClick: () => {
+                handlePushRoute("/auth/login");
+              },
+            },
+          ],
+    [auth.authenticated, dataUser, handlePushRoute],
+  );
 
   useEffect(() => {
     setTotalLengthCart(dataCartedBooks?.length as number);
@@ -245,8 +245,6 @@ export default function Navbar({
       ...filtered,
     ].slice(0, MAX);
 
-    console.log("type newHistory: ", newHistory);
-
     saveHistory(newHistory);
     return newHistory;
   };
@@ -308,8 +306,6 @@ export default function Navbar({
     if (results.length > 0) {
       setResultDispay(<></>);
     }
-
-    console.log("Result display: ", resultDisplay);
   }, [results]);
 
   useEffect(() => {
@@ -665,19 +661,14 @@ export default function Navbar({
                           : "w-[25px] h-[25px]"
                       }  overflow-hidden! rounded-full flex items-center justify-center cursor-pointer`}
                     >
-                      {mounted ? (
-                        <img
-                          className="object-cover w-full h-full"
-                          src={
-                            auth?.authenticated
-                              ? dataUser?.profileImage?.imageUrl
-                              : "/icons/account.svg"
-                          }
-                          alt="account-icon"
-                        />
-                      ) : (
-                        <GlobalLoading />
-                      )}
+                      <img
+                        className="object-cover w-full h-full"
+                        src={
+                          dataUser?.profileImage?.imageUrl ||
+                          "/icons/account.svg"
+                        }
+                        alt="account-icon"
+                      />
                     </div>
                   </AccountIcon>
                 </Dropdown>
@@ -735,6 +726,8 @@ export default function Navbar({
     </>
   );
 }
+
+export default React.memo(Navbar);
 
 interface linkProps {
   isBlue?: boolean;

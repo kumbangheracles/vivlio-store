@@ -408,18 +408,7 @@ const Account = ({ dataUser, dataCategory }: PropsType) => {
         key={activeKey}
         onCancel={() => setModalOpen(false)}
         open={modalOpen}
-        footer={
-          <div className="w-full">
-            <AppButton
-              className="w-full"
-              style={{ height: 40 }}
-              label="Save"
-              customColor="primary"
-              onClick={() => handleSubmit(isDataUser as UserProperties)}
-              loading={loading}
-            />
-          </div>
-        }
+        footer={null}
       >
         {activeKey && (
           <AccountForm

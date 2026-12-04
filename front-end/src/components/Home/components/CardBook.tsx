@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import type { BookProps } from "../../../types/books.type";
 import { IoMdHeart, IoMdHeartEmpty } from "react-icons/io";
@@ -12,11 +12,10 @@ import { useRouter } from "next/navigation";
 import myAxios from "@/libs/myAxios";
 import { ErrorHandler } from "@/helpers/handleError";
 import { truncateText } from "@/helpers/truncateText";
-import { useWishlistStore } from "@/zustand/wishlist.store";
 import { useIsWishlistStore } from "@/zustand/isWishlist.store";
-import useDeviceType from "@/hooks/useDeviceType";
 import useGlobalLoadingBar from "@/hooks/useGlobalLoadingBar";
-// import { fetchBooks } from "@/app/page";
+import useDeviceType from "@/hooks/useDeviceType";
+import { useWishlistStore } from "@/zustand/wishlist.store";
 type CardBookProps = BookProps & {
   showIcon?: "trash" | "wish";
   showStats?: boolean;

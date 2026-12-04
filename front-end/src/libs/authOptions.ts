@@ -1,163 +1,141 @@
-import NextAuth, { NextAuthOptions } from "next-auth";
+import { NextAuthOptions, User } from "next-auth";
+import type { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
-import type { LoginResponse, LoginCredentials, ApiError } from "@/types/api";
 import axios, { AxiosError } from "axios";
-import { ErrorHandler } from "@/helpers/handleError";
+import type { LoginResponse, LoginCredentials } from "@/types/api";
+
 const authAxios = axios.create({
   baseURL: process.env.API_BASE_URL || "http://localhost:3000",
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
   timeout: 5000,
 });
+
+// ambil exp langsung dari JWT, jadi nggak hardcode 12 jam
+const getTokenExpiry = (token: string): number => {
+  try {
+    const payload = JSON.parse(
+      Buffer.from(token.split(".")[1], "base64url").toString(),
+    );
+    return payload.exp * 1000;
+  } catch {
+    return 0;
+  }
+};
+
+async function refreshAccessToken(token: JWT): Promise<JWT> {
+  try {
+    // cookie browser nggak ikut dari server NextAuth, jadi kirim manual
+    // (asumsi: /auth/refresh baca req.cookies.jwt dan balikin { token })
+    const res = await authAxios.get("/auth/refresh", {
+      headers: { Cookie: `jwt=${token.refreshToken}` },
+    });
+    const accessToken: string = res.data.token;
+
+    return {
+      ...token,
+      accessToken,
+      tokenExpiry: getTokenExpiry(accessToken),
+      error: undefined,
+    };
+  } catch (error) {
+    console.error("Refresh token failed:", (error as Error).message);
+    return { ...token, error: "RefreshAccessTokenError" };
+  }
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: "credentials",
       credentials: {
-        identifier: {
-          label: "Username or Email",
-          type: "text",
-          placeholder: "username or email",
-        },
-        password: {
-          label: "Password",
-          type: "password",
-        },
+        identifier: { label: "Username or Email", type: "text" },
+        password: { label: "Password", type: "password" },
       },
-      async authorize(credentials): Promise<any> {
-        if (!credentials?.identifier || !credentials?.password) {
-          console.error("Missing credentials");
-          return null;
-        }
+      async authorize(credentials): Promise<User | null> {
+        if (!credentials?.identifier || !credentials?.password) return null;
 
         try {
           const loginData: LoginCredentials = {
             identifier: credentials.identifier,
             password: credentials.password,
           };
-
-          const response = await authAxios.post<LoginResponse>(
+          const { data } = await authAxios.post<LoginResponse>(
             "/auth/login",
             loginData,
           );
+          const r = data.results;
+          if (!r) return null;
 
-          // console.log("Backend response data:", response.data);
-
-          const data = response.data;
-
-          if (response.status === 200 && data.results) {
-            const userObj = {
-              id: data.results.id,
-              name: data.results.username,
-              email: credentials.identifier.includes("@")
-                ? credentials.identifier
-                : null,
-              role: data.results.role,
-              token: data.results.token,
-              isVerified: data.results.isVerified,
-            };
-
-            // console.log("Login successful, returning user:", userObj);
-            return userObj;
-          }
-
-          // console.log("Response data:", data);
-          return null;
+          return {
+            id: r.id as string,
+            username: r.username,
+            fullName: r.fullName ?? null,
+            email: r.email ?? null,
+            role: r.role,
+            isVerified: r.isVerified,
+            profileImage: r.profileImage ?? null,
+            token: r.token,
+            refreshToken: r.refreshToken,
+          };
         } catch (error) {
+          // throw biar pesan backend sampai ke client (result.error)
           if (error instanceof AxiosError) {
-            const errorData = error.response?.data as ApiError;
-
-            console.error("Login error response data:", errorData);
-
-            // Log full error untuk debugging
-            if (error.response?.status === 403) {
-              console.error("403 Error - Possible causes:");
-              console.error("1. Wrong credentials");
-              console.error("2. User not verified");
-              console.error("3. User not found");
-            } else if (error.response?.status === 500) {
-              console.error("500 Error - Server side issue");
-            }
-          } else {
-            console.error("Non-Axios error:", error);
+            throw new Error(
+              error.response?.data?.message ??
+                "Tidak dapat terhubung ke server",
+            );
           }
-          return null;
+          throw error;
         }
       },
     }),
   ],
 
   callbacks: {
-    // JWT callback - dipanggil saat token dibuat atau diupdate
-    async jwt({ token, user, trigger }) {
-      // console.log("JWT callback called:");
-      // console.log("JWT callback triggered:", trigger);
-      // console.log("User:", user);
-      // console.log("Token before:", token);
-
-      // Saat pertama login, user object tersedia
+    async jwt({ token, user, trigger, session }) {
+      // login pertama
       if (user) {
-        token.id = user.id;
-        token.role = user.role;
-        token.accessToken = user.token;
-        token.isVerified = user.isVerified;
-        token.tokenExpiry = Date.now() + 60 * 60 * 1000 * 12;
+        return {
+          ...token,
+          id: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          role: user.role,
+          isVerified: user.isVerified,
+          profileImage: user.profileImage,
+          accessToken: user.token,
+          refreshToken: user.refreshToken,
+          tokenExpiry: getTokenExpiry(user.token),
+        };
       }
 
-      // console.log("Token after:", token);
-
-      // Jika token expired
-      if (token.tokenExpiry && Date.now() > Number(token.tokenExpiry)) {
-        // console.log("Token expired, need to refresh");
-
-        try {
-          const res = await authAxios.get("/auth/refresh");
-          token.accessToken = res.data.token;
-          console.log("Success refresh token!!");
-        } catch (error) {
-          ErrorHandler(error);
-          console.log("Failed refresh token: ", error);
-          token.accessToken = "";
-          token.tokenExpiry = 0;
-        }
-        // finally {
-        //   window.location.reload();
-        // }
+      // update() dari client, misal habis ganti foto/nama
+      if (trigger === "update" && session) {
+        if (session.fullName !== undefined) token.fullName = session.fullName;
+        if (session.profileImage !== undefined)
+          token.profileImage = session.profileImage;
       }
 
-      return token;
+      // masih valid (buffer 1 menit)
+      if (Date.now() < token.tokenExpiry - 60_000) return token;
+
+      return refreshAccessToken(token);
     },
 
-    // Session callback - menentukan data apa yang akan dikirim ke client
     async session({ session, token }) {
-      // console.log("Session callback called:");
-      // console.log("Session before:", session);
-      // console.log("Token:", token);
-
-      if (token) {
-        session.user.id = token.id as string;
-        session.user.role = token.role;
-        session.user.isVerified = token.isVerified;
-        session.accessToken = token.accessToken;
-      }
-
-      // console.log("Session after:", session);
+      session.user.id = token.id;
+      session.user.username = token.username;
+      session.user.fullName = token.fullName;
+      session.user.role = token.role;
+      session.user.isVerified = token.isVerified;
+      session.user.profileImage = token.profileImage;
+      session.accessToken = token.accessToken; // refreshToken sengaja TIDAK dikirim ke client
+      session.error = token.error;
       return session;
     },
   },
 
-  // Custom pages (optional)
-  pages: {
-    signIn: "/auth/login", // Custom login page
-  },
-
-  // Session strategy
-  session: {
-    strategy: "jwt",
-  },
-
-  // Debug (hapus di production)
+  pages: { signIn: "/auth/login" },
+  session: { strategy: "jwt", maxAge: 24 * 60 * 60 }, // samain dengan refresh token (1d)
   debug: process.env.NODE_ENV === "development",
 };

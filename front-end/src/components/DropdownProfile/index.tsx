@@ -4,17 +4,12 @@ import Image from "next/image";
 import styled from "styled-components";
 import DefaultImg from "../../assets/images/default-img.png";
 import { UserProperties } from "@/types/user.type";
-import { useUserStore } from "@/zustand/user.store";
-import { useEffect } from "react";
+
 interface PropTypes {
   dataUser?: UserProperties;
 }
 
 const DropdownProfile = ({ dataUser }: PropTypes) => {
-  // const { user } = useUserStore();
-  // console.log("Data user: ", user);
-  // console.log("Error user: ", error);
-  // console.log("User: ", user);
   return (
     <CardProfile>
       <div className="w-[70px] h-[70px] rounded-full overflow-hidden flex justify-center items-center border-2 border-gray-500 ">
@@ -22,7 +17,7 @@ const DropdownProfile = ({ dataUser }: PropTypes) => {
           src={dataUser?.profileImage?.imageUrl || DefaultImg}
           width={100}
           height={100}
-          alt={`img-${dataUser?.username}`}
+          alt={`img-${dataUser?.name}`}
         />{" "}
       </div>
 

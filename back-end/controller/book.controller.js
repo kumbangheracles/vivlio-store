@@ -19,180 +19,163 @@ const { deleteFromCloudinary } = require("../helpers/deleteCoudinary");
 
 module.exports = {
   async getAllCommon(req, res) {
-    const {
-      isPopular,
-      title,
-      categoryId,
-      categoryIds = "",
-      genreId,
-      page = 1,
-      status,
-      limit,
-      sortPrice,
-      sortDate,
-      isRecomend,
-      onlyAvailable,
-      excludeId,
-      genreIds,
-    } = req.query || {};
-    const parsedLimit = limit ? parseInt(limit) : null;
-    const parsedSortPrice = parseInt(sortPrice);
-    console.log("onlyAvailble:", onlyAvailable);
-    console.log("Full query:", req.query);
-
-    const filters = {};
-    if (excludeId) {
-      filters.id = { [Op.ne]: excludeId };
-    }
-    let genreWhere = null;
-    let categoryIdsWhere = null;
-    if (genreIds) {
-      genreWhere = {
-        genreid: {
-          [Op.in]: genreIds.split(","),
-        },
-      };
-    } else if (genreId) {
-      genreWhere = { genreid: genreId };
-    }
-    if (categoryIds) {
-      categoryIdsWhere = {
-        categoryId: {
-          [Op.in]: categoryIds.split(","),
-        },
-      };
-    } else if (categoryId) {
-      categoryIdsWhere = { categoryId: categoryId };
-    }
-
-    if (categoryIdsWhere) {
-      Object.assign(filters, categoryIdsWhere);
-    }
-    if (isRecomend) {
-      filters.isRecomend = true;
-    }
-    if (onlyAvailable === "true") {
-      filters.quantity = {
-        [Op.gt]: 0,
-      };
-    }
-    if (isPopular !== undefined) {
-      filters.isPopular = isPopular === "true" || isPopular === "1";
-    }
-    if (categoryId) filters.categoryId = categoryId;
-
-    if (title) {
-      filters.title = { [Op.like]: `%${title}%` };
-    }
-    if (status) {
-      filters.status = status;
-    }
-    const offset = (page - 1) * parsedLimit;
-
-    console.log("Limit common: ", parsedLimit);
-    console.log("isPopular Common: ", isPopular);
     try {
-      const total = await Book.count({
-        where: filters,
-        include: genreWhere
-          ? [
-              {
-                model: Genre,
-                as: "genres",
-                where: genreWhere,
-                required: true,
-                through: { attributes: [] },
-              },
-            ]
-          : [],
-      });
+      const {
+        isPopular,
+        title,
+        categoryId,
+        categoryIds = "",
+        genreId,
+        genreIds,
+        page = 1,
+        status,
+        limit,
+        sortPrice,
+        sortDate,
+        isRecomend,
+        onlyAvailable,
+        excludeId,
+      } = req.query || {};
 
+      const isPopularBool = isPopular === "true" || isPopular === "1";
+      const parsedLimit = limit ? Math.min(parseInt(limit) || 10, 100) : null; // null = tanpa limit (perilaku lama)
+      const parsedPage = Math.max(parseInt(page) || 1, 1);
+      const offset = parsedLimit ? (parsedPage - 1) * parsedLimit : 0;
+      const parsedSortPrice = parseInt(sortPrice);
+
+      // ---------- FILTERS ----------
+      const filters = {};
+      if (excludeId) filters.id = { [Op.ne]: excludeId };
+      if (isRecomend === "true" || isRecomend === "1")
+        filters.isRecomend = true;
+      if (isPopular !== undefined) filters.isPopular = isPopularBool;
+      if (onlyAvailable === "true") filters.quantity = { [Op.gt]: 0 };
+      if (title) filters.title = { [Op.like]: `%${title}%` };
+      if (status) filters.status = status;
+
+      const catIds = categoryIds
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (catIds.length) filters.categoryId = { [Op.in]: catIds };
+      else if (categoryId) filters.categoryId = categoryId;
+
+      const gIds =
+        typeof genreIds === "string"
+          ? genreIds
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : genreId
+            ? [genreId]
+            : [];
+      if (gIds.length) {
+        const { through, foreignKey, otherKey } = Book.associations.genres;
+        const pivot = await through.model.findAll({
+          where: { [otherKey]: { [Op.in]: gIds } },
+          attributes: [foreignKey],
+          group: [foreignKey],
+          raw: true,
+        });
+        filters.id = {
+          ...(filters.id || {}),
+          [Op.in]: pivot.map((r) => r[foreignKey]),
+        };
+      }
+
+      // ---------- ORDER ----------
       const order = [];
-
-      if (parsedSortPrice) {
+      if (parsedSortPrice)
         order.push(["price", parsedSortPrice === 1 ? "ASC" : "DESC"]);
-      }
-
-      if (sortDate === "newest_saved") {
-        order.push(["createdAt", "DESC"]);
-      }
-
-      if (sortDate === "oldest_saved") {
-        order.push(["createdAt", "ASC"]);
-      }
-
-      if (isPopular) {
+      if (sortDate === "newest_saved") order.push(["createdAt", "DESC"]);
+      if (sortDate === "oldest_saved") order.push(["createdAt", "ASC"]);
+      if (isPopularBool)
         order.push([{ model: BookStats, as: "stats" }, "views", "DESC"]);
-      }
-      console.log("order:", order);
-      const rows = await Book.findAll({
-        limit: parsedLimit,
+      order.push(["id", "ASC"]);
+
+      // Query 1: ID + total
+      const { count, rows: idRows } = await Book.findAndCountAll({
         where: filters,
-        order: order,
+        attributes: ["id"],
         include: [
-          {
-            model: BookImage,
-            as: "images",
-            attributes: ["id", "imageUrl", "public_id"],
-          },
-          {
-            model: Genre,
-            as: "genres",
-            through: { attributes: [] },
-            attributes: ["genreid", "genre_title"],
-            ...(genreWhere && {
-              where: genreWhere,
-              required: true,
-            }),
-          },
-          {
-            model: BookReview,
-            as: "reviews",
-            attributes: ["id", "rating", "comment", "createdAt", "updatedAt"],
-            include: {
-              model: User,
-              as: "user",
-              attributes: ["id", "username"],
-              include: [
-                {
-                  model: UserImage,
-                  as: "profileImage",
-                  attributes: ["id", "imageUrl", "public_id"],
-                },
+          { model: BookStats, as: "stats", attributes: [], required: false },
+        ],
+        order,
+        ...(parsedLimit && { limit: parsedLimit, offset }),
+        subQuery: false,
+        distinct: true,
+      });
+      const ids = idRows.map((r) => r.id);
+
+      // Query 2: detail
+      let results = [];
+      if (ids.length) {
+        const books = await Book.findAll({
+          where: { id: { [Op.in]: ids } },
+          include: [
+            {
+              model: BookImage,
+              as: "images",
+              attributes: ["id", "imageUrl", "public_id"],
+            },
+            {
+              model: Genre,
+              as: "genres",
+              through: { attributes: [] },
+              attributes: ["genreid", "genre_title"],
+            },
+            {
+              model: BookReview,
+              as: "reviews",
+              attributes: ["id", "rating", "comment", "createdAt", "updatedAt"],
+              include: {
+                model: User,
+                as: "user",
+                attributes: ["id", "username"],
+                include: [
+                  {
+                    model: UserImage,
+                    as: "profileImage",
+                    attributes: ["id", "imageUrl", "public_id"],
+                  },
+                ],
+              },
+            },
+            {
+              model: BookStats,
+              as: "stats",
+              attributes: [
+                "id",
+                "views",
+                "wishlistCount",
+                "cartCount",
+                "purchases",
               ],
             },
-          },
-          {
-            model: BookStats,
-            as: "stats",
-            attributes: [
-              "id",
-              "views",
-              "wishlistCount",
-              "cartCount",
-              "purchases",
-            ],
-          },
-        ],
+          ],
+        });
+        const byId = new Map(books.map((b) => [String(b.id), b]));
+        results = ids.map((id) => byId.get(String(id))).filter(Boolean);
+      }
 
-        offset,
-        // logging: console.log,
-      });
-
-      res.status(200).json({
+      return res.status(200).json({
         status: 200,
         message: "Success",
-        results: rows,
-        total: total,
-        currentPage: parseInt(page),
-        totalPages: Math.ceil(total / parsedLimit),
+        results,
+        total: count,
+        currentPage: parsedPage,
+        totalPages: parsedLimit ? Math.ceil(count / parsedLimit) : 1,
       });
     } catch (error) {
-      res.status(500).json({
-        status: 500,
-        message: error.message || "Internal server error",
-        data: [],
-      });
+      console.error(
+        "[books:getAllCommon]",
+        error.message,
+        error.original?.sqlMessage,
+        error.sql,
+      );
+      return res
+        .status(500)
+        .json({ status: 500, message: "Internal server error", data: [] });
     }
   },
 
@@ -638,6 +621,230 @@ module.exports = {
         message: error.message || "Internal server error",
         data: [],
       });
+    }
+  },
+  async getAll(req, res) {
+    try {
+      const {
+        isPopular,
+        title,
+        categoryId,
+        categoryIds,
+        genreId,
+        genreIds,
+        page = 1,
+        limit,
+        status,
+        isRecomend,
+        sortPrice,
+        onlyAvailable = "",
+        sortDate = "",
+        excludeId,
+      } = req.query;
+
+      const userId = req.id;
+      const isPopularBool = isPopular === "true" || isPopular === "1";
+      const parsedLimit = Math.min(parseInt(limit) || 10, 100);
+      const parsedPage = Math.max(parseInt(page) || 1, 1);
+      const offset = (parsedPage - 1) * parsedLimit;
+      const parsedSortPrice = parseInt(sortPrice);
+
+      // ---------- FILTERS ----------
+      const filters = {};
+      if (isRecomend !== undefined)
+        filters.isRecomend = isRecomend === "true" || isRecomend === "1";
+      if (isPopular !== undefined) filters.isPopular = isPopularBool;
+      if (title) filters.title = { [Op.like]: `%${title}%` };
+      if (status) filters.status = status;
+      if (onlyAvailable === "true") filters.quantity = { [Op.gt]: 0 };
+
+      const catIds =
+        typeof categoryIds === "string"
+          ? categoryIds
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+      if (catIds.length) filters.categoryId = { [Op.in]: catIds };
+      else if (categoryId) filters.categoryId = categoryId;
+
+      if (excludeId) filters.id = { [Op.ne]: excludeId };
+
+      // Filter genre lewat tabel pivot (tidak pakai include required + limit)
+      const gIds =
+        typeof genreIds === "string"
+          ? genreIds
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : genreId
+            ? [genreId]
+            : [];
+      if (gIds.length) {
+        const { through, foreignKey, otherKey } = Book.associations.genres;
+        const pivot = await through.model.findAll({
+          where: { [otherKey]: { [Op.in]: gIds } },
+          attributes: [foreignKey],
+          group: [foreignKey],
+          raw: true,
+        });
+        filters.id = {
+          ...(filters.id || {}),
+          [Op.in]: pivot.map((r) => r[foreignKey]),
+        };
+      }
+
+      // ---------- ORDER ----------
+      const order = [];
+      if (parsedSortPrice)
+        order.push(["price", parsedSortPrice === 1 ? "ASC" : "DESC"]);
+      if (sortDate === "newest_saved") order.push(["createdAt", "DESC"]);
+      if (sortDate === "oldest_saved") order.push(["createdAt", "ASC"]);
+      if (isPopularBool)
+        order.push([{ model: BookStats, as: "stats" }, "views", "DESC"]);
+      order.push(["id", "ASC"]); // tie-breaker biar pagination stabil
+
+      // ---------- CACHE (data publik saja, tanpa userId) ----------
+      const sortedQuery = Object.fromEntries(
+        Object.entries(req.query).sort(([a], [b]) => a.localeCompare(b)),
+      );
+      const cacheKey = `books:getAll:${JSON.stringify(sortedQuery)}`;
+
+      let payload = null;
+      try {
+        const cached = await redisClient.get(cacheKey);
+        if (cached) payload = JSON.parse(cached);
+      } catch (e) {
+        console.error("[redis:get]", e.message); // fail-open
+      }
+
+      if (!payload) {
+        // Query 1: ambil ID halaman ini saja (include hasOne stats aman utk order + limit)
+        const { count, rows: idRows } = await Book.findAndCountAll({
+          where: filters,
+          attributes: ["id"],
+          include: [
+            { model: BookStats, as: "stats", attributes: [], required: false },
+          ],
+          order,
+          limit: parsedLimit,
+          offset,
+          subQuery: false,
+          distinct: true,
+        });
+        const ids = idRows.map((r) => r.id);
+
+        // Query 2: detail lengkap berdasarkan ID
+        let results = [];
+        if (ids.length) {
+          const books = await Book.findAll({
+            where: { id: { [Op.in]: ids } },
+            include: [
+              {
+                model: BookImage,
+                as: "images",
+                attributes: ["id", "imageUrl", "public_id"],
+              },
+              {
+                model: Genre,
+                as: "genres",
+                through: { attributes: [] },
+                attributes: ["genreid", "genre_title"],
+              },
+              {
+                model: BookReview,
+                as: "reviews",
+                attributes: [
+                  "id",
+                  "rating",
+                  "comment",
+                  "createdAt",
+                  "updatedAt",
+                ],
+                include: {
+                  model: User,
+                  as: "user",
+                  attributes: ["id", "username"],
+                  include: [
+                    {
+                      model: UserImage,
+                      as: "profileImage",
+                      attributes: ["id", "imageUrl", "public_id"],
+                    },
+                  ],
+                },
+              },
+              {
+                model: BookStats,
+                as: "stats",
+                attributes: [
+                  "id",
+                  "views",
+                  "wishlistCount",
+                  "cartCount",
+                  "purchases",
+                ],
+              },
+            ],
+          });
+          // kembalikan urutan sesuai query 1
+          const byId = new Map(books.map((b) => [String(b.id), b.toJSON()]));
+          results = ids.map((id) => byId.get(String(id))).filter(Boolean);
+        }
+
+        payload = { results, total: count };
+        try {
+          await redisClient.set(cacheKey, JSON.stringify(payload), { EX: 300 });
+        } catch (e) {
+          console.error("[redis:set]", e.message);
+        }
+      }
+
+      // ---------- FLAG PER USER (tidak di-cache, selalu fresh) ----------
+      let wlSet = new Set();
+      let cartSet = new Set();
+      if (userId && payload.results.length) {
+        const bookIds = payload.results.map((b) => b.id);
+        const [wl, cart] = await Promise.all([
+          UserWishlist.findAll({
+            where: { userId, bookId: { [Op.in]: bookIds } },
+            attributes: ["bookId"],
+            raw: true,
+          }),
+          UserCart.findAll({
+            where: { userId, bookId: { [Op.in]: bookIds } },
+            attributes: ["bookId"],
+            raw: true,
+          }),
+        ]);
+        wlSet = new Set(wl.map((r) => String(r.bookId)));
+        cartSet = new Set(cart.map((r) => String(r.bookId)));
+      }
+
+      const results = payload.results.map((b) => ({
+        ...b,
+        isWishlisted: wlSet.has(String(b.id)),
+        isInCart: cartSet.has(String(b.id)),
+      }));
+
+      return res.status(200).json({
+        status: 200,
+        message: "Success",
+        results,
+        total: payload.total,
+        currentPage: parsedPage,
+        totalPages: Math.ceil(payload.total / parsedLimit),
+      });
+    } catch (error) {
+      console.error(
+        "[books:getAll]",
+        error.message,
+        error.original?.sqlMessage,
+        error.sql,
+      );
+      return res
+        .status(500)
+        .json({ status: 500, message: "Internal server error", data: [] });
     }
   },
   async cmsGetAll(req, res) {

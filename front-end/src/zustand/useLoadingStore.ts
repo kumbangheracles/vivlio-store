@@ -8,32 +8,14 @@ interface LoadingState {
   increment: () => void;
 }
 
-let timer: NodeJS.Timeout | null = null;
-
-export const useLoadingStore = create<LoadingState>((set, get) => ({
+export const useLoadingStore = create<LoadingState>((set) => ({
   loading: false,
   progress: 0,
 
   start: () => {
-    if (get().loading) return;
-
     set({ loading: true, progress: 10 });
-
-    timer = setInterval(() => {
-      const current = get().progress;
-      if (current < 90) {
-        set({ progress: current + Math.random() * 10 });
-      }
-    }, 300);
   },
   finish: () => {
-    if (!get().loading) return;
-
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    }
-
     set({ progress: 100 });
 
     setTimeout(() => {

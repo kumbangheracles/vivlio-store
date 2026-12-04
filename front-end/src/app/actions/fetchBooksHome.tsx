@@ -12,74 +12,53 @@ async function fetchBooksHome({
   sortDate = "",
   sortPrice = 0,
   categoryId = "",
+  categoryIds = "",
   genreId = "",
   genreIds = "",
   excludedId = "",
   isPopular = false,
   onlyAvailable = false,
-  categoryIds = "",
 }: BookParams = {}): Promise<BaseResponBook<BookProps>> {
   const session = await getServerSession(authOptions);
+  const token = session?.accessToken;
 
-  try {
-    const accessToken = session?.accessToken;
-    const url = accessToken ? "/books" : "/books/common-all";
-    const params = new URLSearchParams({
-      status: status,
-    });
-    if (isPopular) params.append("isPopular", "true");
-    if (excludedId) {
-      params.append("excludeId", excludedId);
+  const params = new URLSearchParams({ status });
+  const add = (key: string, value: unknown) => {
+    if (
+      value !== undefined &&
+      value !== null &&
+      value !== "" &&
+      value !== false &&
+      value !== 0
+    ) {
+      params.set(key, String(value).trim());
     }
+  };
 
-    if (genreIds) {
-      params.append("genreIds", genreIds.toString());
-    }
+  add("isPopular", isPopular);
+  add("isRecomend", isRecomend);
+  add("onlyAvailable", onlyAvailable);
+  add("excludeId", excludedId);
+  add("title", title);
+  add("limit", limit);
+  add("sortDate", sortDate);
+  add("sortPrice", sortPrice);
+  add("categoryId", categoryId);
+  add("categoryIds", categoryIds);
+  add("genreId", genreId);
+  add("genreIds", genreIds);
 
-    if (isRecomend) {
-      params.append("isRecomend", isRecomend.toString());
-    }
-    if (onlyAvailable) {
-      params.append("onlyAvailable", onlyAvailable.toString());
-    }
+  const path = token ? "/books" : "/books/common-all";
+  const res = await fetch(`${API_URL}${path}?${params}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    // personalised -> no-store, publik -> boleh di-cache Next.js
+    ...(token ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
+  });
 
-    if (title) {
-      params.append("title", title);
-    }
-
-    if (limit) {
-      params.append("limit", limit.toString());
-    }
-
-    if (sortDate) {
-      params.append("sortDate", sortDate.toString());
-    }
-    if (sortPrice) {
-      params.append("sortPrice", sortPrice.toString());
-    }
-    if (categoryId) {
-      params.append("categoryId", categoryId.toString());
-    }
-    if (categoryIds && categoryIds.trim().length > 0) {
-      params.append("categoryIds", categoryIds);
-    }
-    if (genreId) {
-      params.append("genreId", genreId.toString());
-    }
-
-    const res = await fetch(`${API_URL}${url}?${params}`, {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-      cache: "no-store",
-    });
-
-    // console.log("PARAMS:", params.toString());
-    const data = res.json();
-
-    return data;
-  } catch (err) {
-    console.log("fetchBooks error:", err);
-    throw err;
+  if (!res.ok) {
+    throw new Error(`fetchBooksHome failed: ${res.status} ${path}`);
   }
+  return res.json();
 }
 
 export default fetchBooksHome;

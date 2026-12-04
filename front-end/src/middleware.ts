@@ -32,7 +32,7 @@ export default withAuth(
     callbacks: {
       authorized: () => true,
     },
-  }
+  },
 );
 
 export const config = {
@@ -47,5 +47,6 @@ export const config = {
     "/auth/register",
     "/unoutherized",
     "/book/:path",
+    "/cart/:path*",
   ],
 };

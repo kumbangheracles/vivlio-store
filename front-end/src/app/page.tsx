@@ -35,7 +35,7 @@ export default async function Home() {
       popularBooks={popularBooks?.results}
       newestBooks={newestBooks?.results}
       dataArticles={articles}
-      preferenceBooks={basedOnPreferenceBooks?.results}
+      preferenceBooks={basedOnPreferenceBooks?.results ?? []}
       dataUser={dataUser}
     />
   );

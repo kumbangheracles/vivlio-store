@@ -1,16 +1,17 @@
-import myAxios from "@/libs/myAxios";
 import { GenreProperties } from "@/types/genre.type";
+import { serverFetch } from "@/libs/serverFetch";
+
 async function fetchGenres(): Promise<GenreProperties[]> {
   try {
-    const url = "/genres/public";
-    const response = await myAxios.get(url);
-
-    const filteredGenres = response.data.results.filter(
-      (item: GenreProperties) => item.status === "PUBLISHED",
+    const data = await serverFetch<{ results?: GenreProperties[] }>(
+      "/genres/public",
+      { revalidate: 60 },
     );
-    return filteredGenres;
+    return (data.results ?? []).filter(
+      (item) => item.status === "PUBLISHED",
+    );
   } catch (err) {
-    console.log("fetchBooks error:", err);
+    console.log("fetchGenres error:", err);
     return [];
   }
 }

@@ -1,6 +1,5 @@
 "use client";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
 import { useEffect } from "react";
 import useGlobalLoadingBar from "./useGlobalLoadingBar";
 
@@ -9,16 +8,24 @@ interface UseAuthOptions {
   redirectTo?: string;
 }
 
-export function useAuth(options: UseAuthOptions = {}) {
+export function useAuth({
+  required = false,
+  redirectTo = "/auth/login",
+}: UseAuthOptions = {}) {
   const { data: session, status } = useSession();
-  const router = useRouter();
-  const { required = false, redirectTo = "/auth/login" } = options;
   const { handlePushRoute } = useGlobalLoadingBar();
+
   useEffect(() => {
-    if (required && status === "unauthenticated") {
-      handlePushRoute(redirectTo);
+    if (required && status === "unauthenticated") handlePushRoute(redirectTo);
+  }, [required, status, redirectTo, handlePushRoute]);
+
+  useEffect(() => {
+    if (session?.error === "RefreshAccessTokenError") {
+      signOut({ callbackUrl: redirectTo });
     }
-  }, [required, status, router, redirectTo]);
+  }, [session?.error, redirectTo]);
+
+  console.log("data session: ", session);
 
   return {
     session,
@@ -30,17 +37,15 @@ export function useAuth(options: UseAuthOptions = {}) {
 }
 
 export function useRequireAuth(allowedRoles?: string[]) {
-  const { session, loading, authenticated } = useAuth({ required: true });
-  const router = useRouter();
+  const { session, user, loading, authenticated } = useAuth({ required: true });
   const { handlePushRoute } = useGlobalLoadingBar();
-  useEffect(() => {
-    if (!loading && authenticated && allowedRoles) {
-      const userRole = session?.user.role;
-      if (userRole && !allowedRoles.includes(userRole)) {
-        handlePushRoute("/unauthorized");
-      }
-    }
-  }, [loading, authenticated, session, allowedRoles, router]);
 
-  return { session, loading, authenticated };
+  useEffect(() => {
+    if (loading || !authenticated || !allowedRoles) return;
+    if (user?.role && !allowedRoles.includes(user.role)) {
+      handlePushRoute("/unauthorized");
+    }
+  }, [loading, authenticated, user?.role, allowedRoles, handlePushRoute]);
+
+  return { session, user, loading, authenticated };
 }

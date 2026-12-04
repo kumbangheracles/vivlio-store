@@ -1,14 +1,25 @@
+import { UserImage } from "./user.type";
+
 export interface LoginResponse {
+  status: number;
   message: string;
   results: {
-    isVerified: boolean;
-    role: string;
+    id: string; // sekarang required, nggak perlu `as string` lagi
     username: string;
+    fullName: string | null;
+    email: string | null;
+    role: string;
+    isVerified: boolean;
+    profileImage?: {
+      id?: string;
+      userId?: string;
+      imageUrl?: string;
+      public_id?: string;
+    };
     token: string;
-    id?: string;
+    refreshToken: string;
   };
 }
-
 export interface ApiError {
   message: string;
   data: null;

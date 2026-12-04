@@ -1,23 +1,18 @@
-import myAxios from "@/libs/myAxios";
 import { BookProps } from "@/types/books.type";
 import { getServerSession } from "next-auth";
-import { message } from "antd";
 import { authOptions } from "@/libs/authOptions";
+import { createServerAxios } from "@/libs/serverAxios";
 
 async function fetchCartedBooks(): Promise<BookProps[]> {
   try {
     const session = await getServerSession(authOptions);
-    if (!session) {
-      message.info("You must login first");
+    if (!session?.accessToken) {
       return [];
     }
-    const accessToken = session?.accessToken;
 
-    const response = await myAxios.get("/cart", {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-    });
-
-    return response.data.results;
+    const api = createServerAxios({ token: session.accessToken });
+    const response = await api.get("/cart");
+    return response.data.results ?? [];
   } catch (err) {
     console.log("fetchCartedBooks error:", err || err);
     return [];

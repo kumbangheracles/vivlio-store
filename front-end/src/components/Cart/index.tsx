@@ -227,180 +227,162 @@ const CartIndex = ({ books }: PropTypes) => {
           </div>
         </div>
       ) : (
-        <>
-          <div className="sm:p-4 p-0">
-            <h4 className="font-bold mx-3 sm:mx-2 sm:mt-4 text-lg sm:text-2xl">
-              Cart
-            </h4>
-            <div className="relative w-full flex flex-col sm:flex-row gap-6">
-              <div className="flex justify-start flex-col !w-full sm:!w-[65%]">
-                <div className="hidden sm:flex items-center justify-between p-3 my-3 w-full border-gray-300 border rounded-xl shadow-md transition-all">
-                  <div className="flex items-center gap-3 p-2 text-base">
-                    <Checkbox checked={checkedAll} onChange={handleCheckAll} />
-                    <h4>Select All {`(${isCheckedBooks?.length})`}</h4>
-                  </div>
-
-                  <Button
-                    // loading={}
-                    icon={<MdDelete />}
-                    onClick={() => setIsOpen(true)}
-                    className={`!flex !items-center !gap-1 !text-base !cursor-pointer !p-2 !bg-red-400 !rounded-xl !font-bold !text-white hover:!bg-red-900 ${cn(
-                      !checkedAll && "!hidden",
-                    )} `}
-                  >
-                    {checkedAll && (
-                      <>
-                        <h4>Delete</h4>
-                      </>
-                    )}
-                  </Button>
-                </div>
-
-                <>
-                  {books.map((item) => (
-                    <CartItem
-                      key={item.id}
-                      book={item}
-                      isChecked={isChecked}
-                      setIsChecked={setIsChecked}
-                      books={books}
-                      // handleChangeQuantity={handleChangeQuantity}
-                      quantity={quantity}
-                      setQuantity={setQuantity}
-                      quantities={quantities}
-                      loadingCheck={isLoading}
-                      setLoadingCheck={setIsLoading}
-                      setQuantities={setQuantities}
-                    />
-                  ))}
-                </>
-              </div>
-
-              {/* Checkout Card */}
-              <div className="w-full hidden sm:block sm:w-[30%] my-3">
-                <div className="p-7 w-full shadow-md border border-gray-300 rounded-xl sticky top-35">
-                  <h4 className="font-bold mb-2">Cart Review</h4>
-                  <div className="flex items-center justify-between text-gray-500">
-                    <p>Total Item{`(${totalQuantity})`}</p>
-                    <p>
-                      Rp
-                      {isCheckedBooks
-                        ?.reduce(
-                          (acc, item) =>
-                            acc +
-                            Number(item?.price || 0) *
-                              Number(item?.usercart?.quantity),
-                          0,
-                        )
-                        .toLocaleString("id-ID")}
-                    </p>
-                  </div>
-
-                  <Divider className="bg-gray-300" />
-                  <div className="flex items-center justify-between font-bold mb-5">
-                    <h4>Subtotal</h4>
-                    <h4>
-                      Rp{" "}
-                      {isCheckedBooks
-                        ?.reduce(
-                          (acc, item) =>
-                            acc +
-                            Number(item?.price || 0) *
-                              Number(item?.usercart?.quantity),
-                          0,
-                        )
-                        .toLocaleString("id-ID")}
-                    </h4>
-                  </div>
-                  <Button
-                    onClick={() => handleBulkCheckout()}
-                    loading={isLoading}
-                    disabled={isCheckedBooks.length === 0}
-                    className="!bg-blue-500 !text-white !rounded-lg !w-full !border-none !shadow-md !py-6 !font-bold hover:!bg-blue-300"
-                  >
-                    Checkout
-                  </Button>
-                </div>
-              </div>
-            </div>
+        <main className="vivlio-cart-page">
+          <div className="vivlio-cart-page__head">
+            <p>Belanjaan Anda</p>
+            <h1>Keranjang</h1>
           </div>
 
-          {/* Footer Cart Mobile */}
-          <div className="sm:hidden flex w-full px-4 py-4 justify-between base-blue fixed shadow-md bottom-0 left-0">
-            <div className="flex items-center gap-2">
-              <Checkbox checked={checkedAll} onChange={handleCheckAll} />
-              <p className="text-sm">Select All</p>
+          <div className="vivlio-cart-layout">
+            <div className="vivlio-cart-list">
+              <div className="vivlio-cart-toolbar">
+                <div className="vivlio-cart-toolbar__select">
+                  <Checkbox checked={checkedAll} onChange={handleCheckAll} />
+                  <span>Pilih semua ({isCheckedBooks?.length ?? 0})</span>
+                </div>
+                {checkedAll && (
+                  <Button
+                    icon={<MdDelete />}
+                    onClick={() => setIsOpen(true)}
+                    danger
+                  >
+                    Hapus
+                  </Button>
+                )}
+              </div>
+
+              {books.map((item) => (
+                <CartItem
+                  key={item.id}
+                  book={item}
+                  isChecked={isChecked}
+                  setIsChecked={setIsChecked}
+                  quantity={quantity}
+                  setQuantity={setQuantity}
+                  quantities={quantities}
+                  setQuantities={setQuantities}
+                  loadingCheck={isLoading}
+                  setLoadingCheck={setIsLoading}
+                />
+              ))}
             </div>
 
-            <div className="flex items-center gap-1 text-sm">
-              {!isChange && (
-                <p>
-                  {" "}
+            <aside className="vivlio-cart-summary">
+              <h2>Ringkasan belanja</h2>
+              <div className="vivlio-cart-summary__row">
+                <span>Jumlah item ({totalQuantity})</span>
+                <strong>
                   Rp
-                  {isCheckedBooks
-                    ?.reduce(
+                  {(isCheckedBooks ?? [])
+                    .reduce(
                       (acc, item) =>
                         acc +
-                        Number(item?.price || 0) *
-                          Number(item?.usercart?.quantity),
+                        Number(item.price || 0) *
+                          Number(item.usercart?.quantity ?? 0),
                       0,
                     )
                     .toLocaleString("id-ID")}
-                </p>
-              )}
-
-              {isChange ? (
-                <button
-                  className="bg-red-500 px-4 !active:bg-blue-300 text-white rounded-md w-full border-none  py-2 font-bold hover:red-blue-300"
-                  onClick={() => {
-                    if (isCheckedBooks.length === 0) {
-                      return message.error(
-                        "Select at least one book to remove!.",
-                      );
-                    }
-                    setIsOpen(true);
-                  }}
-                >
-                  Delete
-                </button>
-              ) : (
-                <button
-                  onClick={() => handleBulkCheckout()}
-                  disabled={isCheckedBooks.length === 0}
-                  className="bg-blue-500 !active:bg-blue-300 text-white rounded-md w-full border-none px-2 py-2 font-bold hover:bg-blue-300"
-                >
-                  {isLoading ? (
-                    <Spin size="small" />
-                  ) : (
-                    <>Checkout {`(${totalQuantity})`}</>
-                  )}
-                </button>
-              )}
-            </div>
+                </strong>
+              </div>
+              <Divider />
+              <div className="vivlio-cart-summary__total">
+                <span>Subtotal</span>
+                <strong>
+                  Rp
+                  {(isCheckedBooks ?? [])
+                    .reduce(
+                      (acc, item) =>
+                        acc +
+                        Number(item.price || 0) *
+                          Number(item.usercart?.quantity ?? 0),
+                      0,
+                    )
+                    .toLocaleString("id-ID")}
+                </strong>
+              </div>
+              <Button
+                type="primary"
+                onClick={handleBulkCheckout}
+                loading={isLoading}
+                disabled={isCheckedBooks.length === 0}
+                className="vivlio-cart-summary__button"
+              >
+                Checkout
+              </Button>
+            </aside>
           </div>
-
-          <Modal
-            open={isOpen}
-            onCancel={() => {
-              setIsOpen(false);
-            }}
-            onOk={() => handleBulkDelete(checkedIds)}
-            title={
-              <h1 className="flex justify-center p-2">Remove from cart</h1>
-            }
-            closable
-            centered={true}
-            closeIcon={false}
-            // loading={loading}
-            confirmLoading={isLoading}
-            children={
-              <span className="flex justify-center">
-                Are you sure want to delete these book from cart?
-              </span>
-            }
-          />
-        </>
+        </main>
       )}
+
+      {/* Footer Cart Mobile */}
+      <div className="sm:hidden flex w-full px-4 py-4 justify-between base-blue fixed shadow-md bottom-0 left-0">
+        <div className="flex items-center gap-2">
+          <Checkbox checked={checkedAll} onChange={handleCheckAll} />
+          <p className="text-sm">Select All</p>
+        </div>
+
+        <div className="flex items-center gap-1 text-sm">
+          {!isChange && (
+            <p>
+              {" "}
+              Rp
+              {isCheckedBooks
+                ?.reduce(
+                  (acc, item) =>
+                    acc +
+                    Number(item?.price || 0) * Number(item?.usercart?.quantity),
+                  0,
+                )
+                .toLocaleString("id-ID")}
+            </p>
+          )}
+
+          {isChange ? (
+            <button
+              className="bg-red-500 px-4 !active:bg-blue-300 text-white rounded-md w-full border-none  py-2 font-bold hover:red-blue-300"
+              onClick={() => {
+                if (isCheckedBooks.length === 0) {
+                  return message.error("Select at least one book to remove!.");
+                }
+                setIsOpen(true);
+              }}
+            >
+              Delete
+            </button>
+          ) : (
+            <button
+              onClick={() => handleBulkCheckout()}
+              disabled={isCheckedBooks.length === 0}
+              className="bg-blue-500 !active:bg-blue-300 text-white rounded-md w-full border-none px-2 py-2 font-bold hover:bg-blue-300"
+            >
+              {isLoading ? (
+                <Spin size="small" />
+              ) : (
+                <>Checkout {`(${totalQuantity})`}</>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <Modal
+        open={isOpen}
+        onCancel={() => {
+          setIsOpen(false);
+        }}
+        onOk={() => handleBulkDelete(checkedIds)}
+        title={<h1 className="flex justify-center p-2">Remove from cart</h1>}
+        closable
+        centered={true}
+        closeIcon={false}
+        // loading={loading}
+        confirmLoading={isLoading}
+        children={
+          <span className="flex justify-center">
+            Are you sure want to delete these book from cart?
+          </span>
+        }
+      />
     </div>
   );
 };

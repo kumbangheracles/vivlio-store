@@ -19,7 +19,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
   // useEffect(() => {
   //   AOS.init();
   // }, []);
-  const dataUser = await fetchUser();
+  // const dataUser = await fetchUser();
   const dataCategories = await fetchCategory();
   const dataCartedBooks = await fetchCartedBooks();
   const dataGenres = await fetchGenres();
@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         <AuthProvider>
           <GlobalLoadingBar />
           <AppLayout
-            dataUser={dataUser}
+            // dataUser={dataUser}
             dataCategories={dataCategories}
             dataCartedBooks={dataCartedBooks}
             isAuthPageTampil={false}

@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const { User, Role } = require("../models");
+const { User, Role, UserImage } = require("../models");
 const Yup = require("yup");
 const { Op } = require("sequelize");
 const sendEmailVerification = require("../service/email.service");
@@ -270,98 +270,88 @@ module.exports = {
 
     try {
       const { identifier, password } = req.body;
-      const userByIdentifier = await User.findOne({
-        where: {
-          [Op.or]: [{ username: identifier }, { email: identifier }],
-        },
+
+      if (!identifier || !password) {
+        return res.status(400).json({
+          message: "Identifier and password are required",
+          data: null,
+        });
+      }
+
+      const INVALID = "Incorrect username/email or password";
+
+      const user = await User.findOne({
+        where: { [Op.or]: [{ username: identifier }, { email: identifier }] },
+        include: [
+          {
+            model: UserImage,
+            as: "profileImage",
+            attributes: ["id", "userId", "imageUrl", "public_id"],
+          },
+        ],
       });
 
-      // validasi identifier
-      if (!userByIdentifier) {
-        return res.status(403).json({
-          message: "User not found",
-          data: null,
-        });
-      }
-      // validasi isVerified
-      if (!userByIdentifier.isVerified) {
-        return res.status(403).json({
-          message: "User is not verified yet",
-          data: null,
-        });
-      }
-      console.log("Input Password:", password);
-      console.log("DB Password:", userByIdentifier.password);
-      // validasi password
-      const validatePassword = await encrypt(
-        password,
-        userByIdentifier.password,
-      );
+      if (!user) return res.status(403).json({ message: INVALID, data: null });
 
-      // untuk sementara
-      // const validatePassword = password === userByIdentifier.password;
+      const validPassword = await encrypt(password, user.password);
+      if (!validPassword)
+        return res.status(403).json({ message: INVALID, data: null });
 
-      if (!validatePassword) {
-        return res.status(403).json({
-          message: "Incorrect email or password",
-          data: null,
-        });
+      if (!user.isVerified) {
+        return res
+          .status(403)
+          .json({ message: "User is not verified yet", data: null });
       }
 
-      const role = await Role.findOne({
-        where: { id: userByIdentifier.roleId },
-      });
-
-      if (!role) {
-        return res.status(403).json({
-          message: "Role not found",
-          data: null,
-        });
-      }
+      const role = await Role.findOne({ where: { id: user.roleId } });
+      if (!role)
+        return res.status(403).json({ message: "Role not found", data: null });
 
       const payload = {
         UserInfo: {
-          id: userByIdentifier.id,
-          username: userByIdentifier.username,
+          id: user.id,
+          username: user.username,
+          fullName: user.fullName,
           role: role.name,
+          profileImage: user.profileImage,
+          isVerified: user.isVerified,
         },
       };
 
       const accessToken = jwt.sign(payload, process.env.ACCESS_TOKEN, {
         expiresIn: "12h",
       });
-
       const refreshToken = jwt.sign(payload, process.env.REFRESH_TOKEN, {
         expiresIn: "1d",
       });
 
       res.cookie("jwt", refreshToken, {
         httpOnly: true,
-        secure: false, //  untuk development
+        secure: process.env.NODE_ENV === "production",
         sameSite: "Lax",
-        maxAge: 24 * 60 * 60 * 1000, // 1 hari
+        maxAge: 24 * 60 * 60 * 1000,
       });
 
-      res.status(200).json({
+      return res.status(200).json({
         status: 200,
         message: "Login success",
         results: {
-          id: userByIdentifier?.id,
-          isVerified: userByIdentifier?.isVerified,
+          id: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          email: user.email,
           role: role.name,
-          username: userByIdentifier.username,
+          isVerified: user.isVerified,
+          profileImage: user.profileImage,
           token: accessToken,
-          refreshToken: refreshToken,
+          refreshToken,
         },
       });
-
-      console.log("User logined: ", userByIdentifier.username);
     } catch (error) {
-      const err = error;
-      res.status(500).json({
-        message: err.message,
-        data: null,
-      });
+      console.error("Login error:", error);
+      return res
+        .status(500)
+        .json({ message: "Internal server error", data: null });
     }
   },
 
@@ -399,6 +389,13 @@ module.exports = {
 
           const foundUser = await User.findOne({
             where: { id: decoded.UserInfo.id },
+            include: [
+              {
+                model: UserImage,
+                as: "profileImage",
+                attributes: ["id", "userId", "imageUrl", "public_id"],
+              },
+            ],
           });
 
           if (!foundUser) {
@@ -406,12 +403,18 @@ module.exports = {
             return res.status(401).json({ message: "Unauthorized" });
           }
 
+          const role = await Role.findOne({
+            where: { id: foundUser.roleId },
+          });
+
           // Buat access token baru
           const accessToken = jwt.sign(
             {
               UserInfo: {
                 id: foundUser.id,
-                role: foundUser.role,
+                username: foundUser.username,
+                role: role?.name ?? null,
+                profileImage: foundUser.profileImage,
               },
             },
             process.env.ACCESS_TOKEN,
