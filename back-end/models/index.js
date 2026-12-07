@@ -223,6 +223,12 @@ UserPurchases.belongsTo(Book, {
   as: "book",
 });
 
+// UserPurchases ↔ User
+UserPurchases.belongsTo(User, {
+  foreignKey: "userId",
+  as: "user",
+});
+
 module.exports = {
   Book,
   BookCategory,

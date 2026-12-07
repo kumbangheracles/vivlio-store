@@ -38,6 +38,9 @@ const RouteNavigation = () => {
   const ArticleEdit = React.lazy(() => import("../screens/articles/Edit"));
   const ArticleDetail = React.lazy(() => import("../screens/articles/Detail"));
 
+  // Transaction
+  const TransactionIndex = React.lazy(() => import("../screens/transaction/index"));
+
   // Book Reviews
   const BookReviewsIndex = React.lazy(() => import("../screens/reviews/index"));
 
@@ -285,6 +288,16 @@ const RouteNavigation = () => {
             }
           />
 
+          <Route
+            path="/transaction"
+            element={
+              <ProtectedRoute roles={[EUserRole.ADMIN, EUserRole.SUPER_ADMIN]}>
+                <AppLayout>
+                  <TransactionIndex />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/book-reviews"
             element={

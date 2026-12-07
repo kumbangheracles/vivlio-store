@@ -1,4 +1,5 @@
 import { BookProps } from "./books.type";
+import { UserProperties } from "./user.type";
 
 export type TransactionStatus = "pending" | "paid" | "canceled" | "" | string;
 export const transactionStatusStyle: Record<TransactionStatus, string> = {
@@ -17,6 +18,7 @@ export interface TransactionProps {
   midtransToken: string;
   paymentStatus: TransactionStatus;
   userId: string;
+  user?: UserProperties;
   quantity: number;
   priceAtPurchases: number;
   purchaseDate: Date;

@@ -276,3 +276,15 @@ VITE_API_URL
 - Dampak: `front-end/src/components/Cart/index.tsx` memanggil `window?.snap?.pay(token)` dengan optional chaining sehingga gagal diam-diam (tanpa error UI) meski API bulk-checkout sukses mengembalikan token.
 - Rekomendasi perbaikan: ambil status auth dari `useAuth()` di Layout (bukan prop tak terisi), dan tambahkan fallback `redirect_url` saat `window.snap` belum tersedia.
 
+### 8.4 Fitur List Transaksi di CMS (`cms/`)
+- Menambah halaman CMS `cms/src/screens/transaction/index.tsx`: list transaksi dengan `AppTable`, pagination, search order number, filter status pembayaran, row selection untuk bulk delete.
+- Detail transaksi ditampilkan via **Modal** (bukan halaman terpisah): order number, book title, image, **fullName / username / email user pembeli**, quantity, price, status (badge warna), order ID, order group ID, purchase date (timestamp), expiry time.
+- Tombol aksi per baris (Dropdown): **Detail** (buka modal) dan **Delete** (modal konfirmasi hapus satu).
+- Tombol bulk delete muncul di header saat ada row yang terpilih: **Delete {n} Selected** (modal konfirmasi hapus massal).
+- Route CMS baru: `/transaction` (diakses oleh `admin` / `super_admin`), ditambahkan di `cms/src/navigation/RouteNavigation.tsx`.
+- Sidebar menu: item "Transactions" (`ShopOutlined`) ditambahkan di `cms/src/components/Layouts/items.tsx`.
+- Backend: `GET /transactions/:id`, `DELETE /transactions/:id`, `DELETE /transactions` (bulk, body `{ ids: [] }`) ditambahkan di `back-end/routes/transaction.js`.
+- Backend controller: `getById`, `deleteOne`, `deleteBulk` ditambahkan di `back-end/controller/transaction.controller.js`; `getAll` diupdate include relasi `user` (fullName, username, email).
+- Asosiasi model: `UserPurchases.belongsTo(User, { foreignKey: "userId", as: "user" })` ditambahkan di `back-end/models/index.js`.
+- Type CMS: `user?: UserProperties` ditambahkan ke `TransactionProps` di `cms/src/types/transaction.type.ts`.
+

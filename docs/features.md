@@ -75,6 +75,14 @@
 - CRUD artikel (judul, konten, status publish/draft, gambar).
 - List + pagination + filter status + sort tanggal.
 
+### Manajemen Transaksi
+- List transaksi dengan pagination, search order number, filter status pembayaran (Pending/Paid/Canceled).
+- Detail transaksi via modal: order number, book title, **fullName, username, email user pembeli**, quantity, price, status (badge warna), order ID, order group ID, purchase date (timestamp), expiry time.
+- Hapus satu transaksi (modal konfirmasi).
+- Hapus massal (bulk delete) melalui row selection di tabel + modal konfirmasi.
+- Route CMS: `/transaction` (diakses oleh `admin` / `super_admin`).
+- Sidebar menu: item "Transactions" ditambahkan.
+
 ### Manajemen Review
 - List review dengan filter status & user, sort.
 - (Endpoint update/delete review tersedia di backend.)

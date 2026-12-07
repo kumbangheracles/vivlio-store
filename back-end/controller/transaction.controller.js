@@ -1,4 +1,4 @@
-const { Book, UserPurchases, BookImage } = require("../models/index");
+const { Book, UserPurchases, BookImage, User } = require("../models/index");
 const { Op, fn, col, literal } = require("sequelize");
 module.exports = {
   async getAll(req, res) {
@@ -9,10 +9,11 @@ module.exports = {
       title,
       sortPrice,
       sortDateOrders,
-      userId,
+      // userId,
     } = req.query;
     const parsedLimit = limit ? parseInt(limit) : 0;
     const offset = (page - 1) * parsedLimit;
+    const userId = req.id;
 
     const filters = { userId };
 
@@ -65,6 +66,11 @@ module.exports = {
                 attributes: ["id", "imageUrl", "public_id"],
               },
             ],
+          },
+          {
+            model: User,
+            as: "user",
+            attributes: ["id", "fullName", "username", "email"],
           },
         ],
 
@@ -147,6 +153,112 @@ module.exports = {
       }
     } catch (error) {
       res.status(500).json({ message: error.message });
+    }
+  },
+
+  async getById(req, res) {
+    const { id } = req.params;
+
+    try {
+      const transaction = await UserPurchases.findOne({
+        where: { id },
+        include: [
+          {
+            as: "book",
+            model: Book,
+            attributes: ["title", "author", "price"],
+            include: [
+              {
+                model: BookImage,
+                as: "images",
+                attributes: ["id", "imageUrl", "public_id"],
+              },
+            ],
+          },
+          {
+            model: User,
+            as: "user",
+            attributes: ["id", "fullName", "username", "email"],
+          },
+        ],
+      });
+
+      if (!transaction) {
+        return res.status(404).json({
+          status: 404,
+          message: "Transaction not found",
+        });
+      }
+
+      res.status(200).json({
+        status: 200,
+        message: "Success",
+        result: transaction,
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: 500,
+        message: error.message || "Internal server error",
+      });
+    }
+  },
+
+  async deleteOne(req, res) {
+    const { id } = req.params;
+
+    try {
+      const deleted = await UserPurchases.destroy({
+        where: { id },
+      });
+
+      if (!deleted) {
+        return res.status(404).json({
+          status: 404,
+          message: "Transaction not found",
+        });
+      }
+
+      res.status(200).json({
+        status: 200,
+        message: "Transaction deleted successfully",
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: 500,
+        message: error.message || "Internal server error",
+      });
+    }
+  },
+
+  async deleteBulk(req, res) {
+    const { ids } = req.body;
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        status: 400,
+        message: "Transaction IDs are required",
+      });
+    }
+
+    try {
+      const deletedCount = await UserPurchases.destroy({
+        where: {
+          id: {
+            [Op.in]: ids,
+          },
+        },
+      });
+
+      res.status(200).json({
+        status: 200,
+        message: `${deletedCount} transaction(s) deleted successfully`,
+        deletedCount,
+      });
+    } catch (error) {
+      res.status(500).json({
+        status: 500,
+        message: error.message || "Internal server error",
+      });
     }
   },
 };

@@ -119,7 +119,10 @@ Legenda: 🔓 publik · 🔑 butuh login · 👑 `admin`/`super_admin` · 🦸 `
 ## Transaksi — `/transactions`
 | Method | Path | Akses | Keterangan |
 | --- | --- | --- | --- |
-| GET | `/` | 🔑 | Riwayat pembelian (filter status/tanggal/judul) |
+| GET | `/` | 🔑 | Riwayat pembelian (filter status/tanggal/judul), include `user` (fullName, username, email) |
+| GET | `/:id` | 🔑 | Detail satu transaksi, include `book` + `user` |
+| DELETE | `/:id` | 👑 | Hapus satu transaksi |
+| DELETE | `/` | 👑 | Hapus massal (body: `{ ids: ["...", "..."] }`) |
 | GET | `/admin/income` | 👑 | Laporan pendapatan (`type=weekly|monthly`) |
 
 ## Midtrans — `/midtrans`
