@@ -1,12 +1,13 @@
-const Midtrans = require("midtrans-client");
+﻿const Midtrans = require("midtrans-client");
 const crypto = require("crypto");
 const { v4: uuidv4 } = require("uuid");
 const userPurchases = require("../models/userPurchases");
-const { BookStats, Book, UserCart } = require("../models/index");
+const { BookStats, Book, UserCart, User } = require("../models/index");
 const axios = require("axios");
 const { Op, where } = require("sequelize");
 const { sequelize } = require("../config/database");
 const { generateId } = require("../utils/generateId");
+const emailQueue = require("../queues/email.queue");
 const {
   updateBookPopularity,
   updateBookPopularityWithTransaction,
@@ -45,13 +46,11 @@ module.exports = {
 
       const purchases = await userPurchases.findAll({
         where: {
-          [Op.or]: [{ orderGroupId: order_id }, { orderId: order_id }],
+          [Op.or]: [{ orderGroupId: order_id }, { orderId: order_id }, { id: order_id }],
         },
         transaction: t,
         lock: true,
       });
-
-      // console.log("Finded Purchase: ", purchases);
 
       if (purchases.length === 0) {
         await t.rollback();
@@ -60,43 +59,100 @@ module.exports = {
         });
       }
 
-      if (purchases.every((p) => p.paymentStatus === "PAID")) {
-        await t.commit();
-        return res.status(200).json({ message: "Already processed" });
-      }
-      if (transaction_status === "expire") {
+      const isPaid = (p) => p.paymentStatus === "PAID";
+      const isCancelled = (p) => p.paymentStatus === "CANCELLED" || p.paymentStatus === "EXPIRED";
+      const isFailed = (p) => p.paymentStatus === "FAILED";
+
+      const enqueueTransactionEmail = async (status, reason) => {
+        try {
+          const rows = await userPurchases.findAll({
+            where: {
+              [Op.or]: [{ orderGroupId: order_id }, { orderId: order_id }, { id: order_id }],
+            },
+            include: [
+              { model: User, as: "user", attributes: ["id", "email", "fullName"] },
+              { model: Book, as: "book", attributes: ["id", "title", "price"] },
+            ],
+          });
+          const target = rows[0];
+          const to = target?.user?.email;
+          if (!to) {
+            console.log("[midtrans] skip email enqueue: user email not found for", order_id);
+            return;
+          }
+          const items = rows.map((p) => ({
+            title: p.book?.title || "Book",
+            quantity: p.quantity,
+            price: p.priceAtPurchases,
+          }));
+          const total = rows.reduce(
+            (acc, p) => acc + Number(p.priceAtPurchases || 0) * Number(p.quantity || 0),
+            0,
+          );
+          await emailQueue.add(
+            "transaction-status",
+            { email: to, orderId: order_id, total, items, status, reason },
+            { jobId: `transaction-status:${order_id}:${status.toLowerCase()}` },
+          );
+          console.log(`[midtrans] email job enqueued (${status}) for`, order_id);
+        } catch (emailErr) {
+          console.error("[midtrans] failed to enqueue email:", emailErr.message);
+        }
+      };
+
+      if (transaction_status === "expire" || transaction_status === "cancel") {
+        if (purchases.every(isCancelled)) {
+          await t.commit();
+          return res.status(200).json({ message: "Already processed" });
+        }
         for (const purchase of purchases) {
           await purchase.update(
-            { paymentStatus: "CANCELLED" },
+            { paymentStatus: "CANCELLED", transaction_status },
             { transaction: t },
           );
           await UserCart.destroy({
-            where: {
-              userId: purchase.userId,
-              bookId: purchase.bookId,
-            },
+            where: { userId: purchase.userId, bookId: purchase.bookId },
             transaction: t,
           });
         }
-
-        console.log(
-          "Transaction status now =============================== : ",
-          transaction_status,
-        );
-
         await t.commit();
-        return res.status(200).json({
-          message: "Payment expired and canceled",
-        });
+        await enqueueTransactionEmail("CANCELLED", transaction_status);
+        return res.status(200).json({ message: "Payment expired/canceled" });
       }
 
+      if (transaction_status === "deny" || transaction_status === "failure") {
+        if (purchases.every(isFailed)) {
+          await t.commit();
+          return res.status(200).json({ message: "Already processed" });
+        }
+        for (const purchase of purchases) {
+          await purchase.update(
+            { paymentStatus: "FAILED", transaction_status },
+            { transaction: t },
+          );
+          await UserCart.destroy({
+            where: { userId: purchase.userId, bookId: purchase.bookId },
+            transaction: t,
+          });
+        }
+        await t.commit();
+        await enqueueTransactionEmail("FAILED", transaction_status);
+        return res.status(200).json({ message: "Payment failed" });
+      }
+
+      if (purchases.every(isPaid)) {
+        await t.commit();
+        return res.status(200).json({ message: "Already processed" });
+      }
+
+      let becamePaid = false;
       if (
         transaction_status === "settlement" ||
         (transaction_status === "capture" && fraud_status === "accept")
       ) {
+        becamePaid = true;
         for (const purchase of purchases) {
-          // update payment status
-          await purchase.update({ paymentStatus: "PAID" }, { transaction: t });
+          await purchase.update({ paymentStatus: "PAID", transaction_status }, { transaction: t });
 
           const book = await Book.findByPk(purchase.bookId, {
             transaction: t,
@@ -105,29 +161,14 @@ module.exports = {
 
           if (!book) {
             await t.rollback();
-            return res.status(404).json({
-              message: "Book not found",
-            });
+            return res.status(404).json({ message: "Book not found" });
           }
 
           if (book.quantity < purchase.quantity) {
             await t.rollback();
-            return res.status(403).json({
-              message: "Stock not enough",
-            });
+            return res.status(403).json({ message: "Stock not enough" });
           }
 
-          const now = new Date();
-
-          if (
-            purchase?.expiry_time &&
-            new Date(purchase.expiry_time) <= now &&
-            purchase?.transaction_status === "expire"
-          ) {
-            await purchase.destroy({ transaction: t });
-          }
-
-          // kurangi stock
           await book.update(
             { quantity: book.quantity - purchase.quantity },
             { transaction: t },
@@ -139,31 +180,24 @@ module.exports = {
             transaction: t,
           });
 
-          // hapus dari cart
           await UserCart.destroy({
-            where: {
-              userId: purchase.userId,
-              bookId: purchase.bookId,
-            },
+            where: { userId: purchase.userId, bookId: purchase.bookId },
             transaction: t,
           });
         }
       }
 
-      console.log({
-        order_id,
-        transaction_status,
-        fraud_status,
-        purchasesFound: purchases.length,
-      });
+      console.log({ order_id, transaction_status, fraud_status, purchasesFound: purchases.length });
       await t.commit();
       for (const purchase of purchases) {
         await updateBookPopularity(purchase.bookId);
       }
 
-      return res.status(200).json({
-        message: "Webhook processed",
-      });
+      if (becamePaid) {
+        await enqueueTransactionEmail("PAID", transaction_status);
+      }
+
+      return res.status(200).json({ message: "Webhook processed" });
     } catch (error) {
       await t.rollback();
       console.error("WEBHOOK ERROR:", error);

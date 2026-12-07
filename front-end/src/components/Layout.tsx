@@ -33,17 +33,16 @@ const AppLayout: React.FC<LayoutProps> = ({
   dataCartedBooks,
   dataGenres,
   dataBooks,
-  isAuthenticated,
 }) => {
   const pathname = usePathname();
   const { isOverlay, setIsOverlay } = useOverlayStore();
   const isPageAuth = pathname.startsWith("/auth");
   const isResult = pathname.startsWith("/result");
-  const { user } = useAuth();
+  const { user, authenticated } = useAuth();
 
   return (
     <>
-      {isAuthenticated && <MidtransSnapScript />}
+      {authenticated && <MidtransSnapScript />}
       <StyleSheetManager shouldForwardProp={isPropValid}>
         {isPageAuth || isResult ? (
           <>{children}</>

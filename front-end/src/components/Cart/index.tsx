@@ -179,7 +179,7 @@ const CartIndex = ({ books }: PropTypes) => {
 
       if (res) {
         // handlePushRoute(res.data?.redirect_url);
-        window.snap.pay(res.data.token); // untuk menampilkan pop-up payment dari midtrans
+        window?.snap?.pay(res.data.token); // untuk menampilkan pop-up payment dari midtrans
       }
 
       // message.info("checkout success you'll be redirect to midtrans payment");

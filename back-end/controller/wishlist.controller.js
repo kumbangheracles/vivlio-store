@@ -158,6 +158,8 @@ module.exports = {
         message: error.message || "Internal server error",
         data: [],
       });
+
+      console.log("Error get all wishlist: ", error);
     }
   },
 

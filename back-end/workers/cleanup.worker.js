@@ -1,6 +1,7 @@
-const { Worker } = require("bullmq");
+﻿const { Worker } = require("bullmq");
 const connection = require("../queues/connection.queue");
 const User = require("../models/user");
+const { UserPurchases } = require("../models/index");
 const { Op } = require("sequelize");
 
 const EXPIRATION_TIME_MINUTES = 1;
@@ -30,6 +31,25 @@ const cleanupWorker = new Worker(
       console.log(`[worker] deletedCount:`, deletedCount);
       return { deletedCount };
     }
+
+    if (job.name === "delete-old-transactions") {
+      const cutoff = new Date();
+      cutoff.setMonth(cutoff.getMonth() - 2);
+
+      console.log(`[worker] hapus transaksi dengan purchaseDate <`, cutoff);
+
+      const deletedCount = await UserPurchases.destroy({
+        where: {
+          purchaseDate: { [Op.lt]: cutoff },
+          paymentStatus: {
+            [Op.in]: ["PAID", "FAILED", "EXPIRED", "CANCELLED", "PENDING"],
+          },
+        },
+      });
+
+      console.log(`[worker] deleted old transactions:`, deletedCount);
+      return { deletedCount, cutoff };
+    }
   },
   { connection, concurrency: 1 },
 );
@@ -42,7 +62,7 @@ cleanupWorker.on("failed", (job, err) =>
 );
 cleanupWorker.on("error", (err) =>
   console.error(`[worker] connection/error:`, err),
-); // ini yang paling sering kelewat
+);
 
 cleanupWorker.on("failed", (job, err) => {
   console.error(`Job ${job.id} (${job.name}) gagal:`, err.message);

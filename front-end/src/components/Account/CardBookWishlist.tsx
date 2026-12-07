@@ -53,6 +53,10 @@ const CardBookWishlist: React.FC<PropTypes> = ({
     }
   };
   const goToDetail = (id: string) => {
+    if (modalOpen) {
+      return;
+    }
+
     handlePushRoute(`/book/${id}`);
   };
   return (
